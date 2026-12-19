@@ -4,6 +4,7 @@ import {
   createProduct,
   deleteProduct,
   deleteProductImage,
+  deleteProductVariation,
   getCustomerPriceList,
   getElectricianPriceList,
   getProductById,
@@ -60,6 +61,11 @@ router.patch(
   updateProduct
 );
 router.delete('/:id', requirePermission(PERMISSIONS.PRODUCT_DELETE), deleteProduct);
+router.delete(
+  '/:id/variations/:variationId',
+  requirePermission(PERMISSIONS.PRODUCT_DELETE),
+  deleteProductVariation
+);
 
 router.patch(
   '/:id/prices',

@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, Boxes, Edit2, Package, Trash2 } from 'lucide-react';
+import { ArrowLeft, Edit2, Package, Trash2 } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { apiClient, getApiErrorMessage } from '../api/client';
+import { ToastBanner } from '../components/common/ToastBanner';
 import { PERMISSIONS } from '../constants/permissions';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -26,16 +27,6 @@ export function ProductDetailPage() {
     type: 'electrician' | 'customer';
     value: string;
     reason: string;
-  } | null>(null);
-
-  // Stock adjustment modal state
-  const [stockModal, setStockModal] = useState<{
-    variationId: string | null;
-    sku: string;
-    currentStock: number;
-    changeType: 'add' | 'reduce' | 'adjustment';
-    quantity: string;
-    remarks: string;
   } | null>(null);
 
   const loadProduct = useCallback(async () => {
@@ -87,28 +78,6 @@ export function ProductDetailPage() {
     }
   };
 
-  const handleSaveStock = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!stockModal || !product) return;
-    setError('');
-    setSuccess('');
-
-    try {
-      await apiClient.post(`/products/${product._id}/stock`, {
-        variationId: stockModal.variationId,
-        changeType: stockModal.changeType,
-        quantity: Number(stockModal.quantity),
-        remarks: stockModal.remarks,
-        idempotencyKey: `${product._id}-${stockModal.variationId || 'base'}-${Date.now()}`,
-      });
-      setStockModal(null);
-      setSuccess(lang === 'ta' ? 'இருப்பு புதுப்பிக்கப்பட்டது' : 'Stock updated successfully');
-      await loadProduct();
-    } catch (err) {
-      setError(getApiErrorMessage(err));
-    }
-  };
-
   const handleDeleteProduct = async () => {
     if (!product) return;
     if (!window.confirm(lang === 'ta' ? 'இந்த பொருளை நீக்கவா?' : 'Delete this product permanently?')) {
@@ -153,7 +122,6 @@ export function ProductDetailPage() {
   const canViewCust = hasPermission(PERMISSIONS.PRICE_VIEW_CUSTOMER);
   const canEditElec = hasPermission(PERMISSIONS.PRICE_EDIT_ELECTRICIAN);
   const canEditCust = hasPermission(PERMISSIONS.PRICE_EDIT_CUSTOMER);
-  const canAdjustStock = hasPermission(PERMISSIONS.STOCK_ADJUST);
 
   const displayMoney = (val?: string | null) =>
     val !== null && val !== undefined ? `${currency}${val}` : t('priceUnavailable');
@@ -197,11 +165,7 @@ export function ProductDetailPage() {
           {error}
         </div>
       )}
-      {success && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">
-          {success}
-        </div>
-      )}
+      <ToastBanner message={success} onClose={() => setSuccess('')} />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Image Gallery */}
@@ -282,7 +246,7 @@ export function ProductDetailPage() {
             </div>
           )}
 
-          {/* Standalone Product Pricing & Stock */}
+          {/* Standalone Product Pricing */}
           {!product.hasVariations && (
             <div className="rounded-xl border border-slate-200 p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -290,30 +254,6 @@ export function ProductDetailPage() {
                   {t('size')}: <strong>{product.baseSize || '-'}</strong> | {t('unit')}:{' '}
                   <strong>{baseUnit ? localizedName(baseUnit.nameTa, baseUnit.nameEn) : '-'}</strong>
                 </span>
-                <div className="flex items-center gap-2">
-                  <span className="font-semibold">
-                    {t('stock')}: {product.baseStock}
-                  </span>
-                  {canAdjustStock && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setStockModal({
-                          variationId: null,
-                          sku: product.sku,
-                          currentStock: product.baseStock,
-                          changeType: 'add',
-                          quantity: '1',
-                          remarks: '',
-                        })
-                      }
-                      className="inline-flex items-center gap-1 rounded border border-slate-300 px-2.5 py-1 text-xs font-medium hover:bg-slate-50"
-                    >
-                      <Boxes className="h-3.5 w-3.5" />
-                      {t('stock')}
-                    </button>
-                  )}
-                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -402,7 +342,6 @@ export function ProductDetailPage() {
                     {t('customerPrice')}
                   </th>
                 )}
-                <th className="px-4 py-3 text-center font-semibold text-slate-700">{t('stock')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -467,29 +406,6 @@ export function ProductDetailPage() {
                         </div>
                       </td>
                     )}
-                    <td className="px-4 py-3 text-center">
-                      <div className="inline-flex items-center gap-2">
-                        <span className="font-semibold">{v.stock}</span>
-                        {canAdjustStock && v._id && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setStockModal({
-                                variationId: v._id!,
-                                sku: v.sku,
-                                currentStock: v.stock,
-                                changeType: 'add',
-                                quantity: '1',
-                                remarks: '',
-                              })
-                            }
-                            className="rounded border border-slate-300 px-2 py-0.5 text-xs hover:bg-slate-100"
-                          >
-                            +/-
-                          </button>
-                        )}
-                      </div>
-                    </td>
                   </tr>
                 );
               })}
@@ -534,71 +450,6 @@ export function ProductDetailPage() {
               <button
                 type="button"
                 onClick={() => setPriceModal(null)}
-                className="rounded-lg border border-slate-300 px-4 py-2 text-sm"
-              >
-                {t('cancel')}
-              </button>
-              <button
-                type="submit"
-                className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white"
-              >
-                {t('save')}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* Stock Adjustment Modal */}
-      {stockModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <form
-            onSubmit={handleSaveStock}
-            className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl space-y-4"
-          >
-            <h3 className="text-base font-bold text-slate-900">
-              {t('stock')} ({stockModal.sku}) — Current: {stockModal.currentStock}
-            </h3>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">Action</label>
-              <select
-                value={stockModal.changeType}
-                onChange={(e) =>
-                  setStockModal({
-                    ...stockModal,
-                    changeType: e.target.value as 'add' | 'reduce' | 'adjustment',
-                  })
-                }
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              >
-                <option value="add">Add Stock (+)</option>
-                <option value="reduce">Reduce Stock (-)</option>
-                <option value="adjustment">Set Exact Stock (=)</option>
-              </select>
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">Quantity</label>
-              <input
-                type="number"
-                min={0}
-                value={stockModal.quantity}
-                onChange={(e) => setStockModal({ ...stockModal, quantity: e.target.value })}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">Remarks</label>
-              <input
-                type="text"
-                value={stockModal.remarks}
-                onChange={(e) => setStockModal({ ...stockModal, remarks: e.target.value })}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
-            </div>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setStockModal(null)}
                 className="rounded-lg border border-slate-300 px-4 py-2 text-sm"
               >
                 {t('cancel')}

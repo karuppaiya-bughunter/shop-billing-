@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Edit2, Plus, Search, Tag, Trash2 } from 'lucide-react';
 import { apiClient, getApiErrorMessage } from '../api/client';
+import { ToastBanner } from '../components/common/ToastBanner';
+import { VoiceInputButton } from '../components/common/VoiceInputButton';
 import { useLanguage } from '../context/LanguageContext';
 import { Brand } from '../types';
 
@@ -91,15 +93,23 @@ export function BrandsPage() {
           <Tag className="h-6 w-6 text-blue-700" />
           <h1 className="text-xl font-bold text-slate-900">{t('brands')}</h1>
         </div>
-        <div className="relative w-full sm:w-64">
+        <div className="relative w-full sm:w-72">
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
           <input
             type="search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder={lang === 'ta' ? 'பிராண்ட் தேடு...' : 'Search brands...'}
-            className="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 py-2 text-sm"
+            className="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-20 py-2 text-sm"
           />
+          <div className="absolute right-2 top-1.5">
+            <VoiceInputButton
+              defaultVoiceLang={lang === 'ta' ? 'ta-IN' : 'en-IN'}
+              onResult={(spoken) => setQ(spoken)}
+              replaceOnResult
+              size="sm"
+            />
+          </div>
         </div>
       </div>
 
@@ -108,11 +118,7 @@ export function BrandsPage() {
           {error}
         </div>
       )}
-      {success && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">
-          {success}
-        </div>
-      )}
+      <ToastBanner message={success} onClose={() => setSuccess('')} />
 
       <form
         onSubmit={handleSubmit}
@@ -120,26 +126,48 @@ export function BrandsPage() {
       >
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-700">
-              {lang === 'ta' ? 'தமிழ் பெயர் *' : 'Tamil Name *'}
-            </label>
-            <input
-              type="text"
-              value={nameTa}
-              onChange={(e) => setNameTa(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-            />
+            <div className="mb-1 flex items-center justify-between">
+              <label className="text-xs font-medium text-slate-700">
+                {lang === 'ta' ? 'தமிழ் பெயர் *' : 'Tamil Name *'}
+              </label>
+              <span className="text-[10px] font-semibold text-blue-700">En→த</span>
+            </div>
+            <div className="relative">
+              <input
+                type="text"
+                data-tamil-input="true"
+                value={nameTa}
+                onChange={(e) => setNameTa(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 pr-20 text-sm"
+              />
+              <div className="absolute right-2 top-1.5">
+                <VoiceInputButton
+                  defaultVoiceLang="ta-IN"
+                  onResult={(spoken) => setNameTa(spoken)}
+                  size="sm"
+                />
+              </div>
+            </div>
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-700">
               {lang === 'ta' ? 'ஆங்கில பெயர்' : 'English Name'}
             </label>
-            <input
-              type="text"
-              value={nameEn}
-              onChange={(e) => setNameEn(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-            />
+            <div className="relative">
+              <input
+                type="text"
+                value={nameEn}
+                onChange={(e) => setNameEn(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 pr-20 text-sm"
+              />
+              <div className="absolute right-2 top-1.5">
+                <VoiceInputButton
+                  defaultVoiceLang="en-IN"
+                  onResult={(spoken) => setNameEn(spoken)}
+                  size="sm"
+                />
+              </div>
+            </div>
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-700">Description</label>

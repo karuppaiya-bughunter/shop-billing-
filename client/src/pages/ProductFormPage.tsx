@@ -14,6 +14,7 @@ import { useFieldArray, useForm } from 'react-hook-form';
 import { useNavigate, useParams } from 'react-router-dom';
 import { z } from 'zod';
 import { apiClient, getApiErrorMessage } from '../api/client';
+import { VoiceInputButton } from '../components/common/VoiceInputButton';
 import { PERMISSIONS } from '../constants/permissions';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -369,23 +370,38 @@ export function ProductFormPage() {
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              {lang === 'ta' ? 'தமிழ் பெயர் *' : 'Tamil Product Name *'}
-            </label>
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <label className="text-xs font-semibold text-slate-700">
+                {lang === 'ta' ? 'தமிழ் பெயர் *' : 'Tamil Product Name *'}
+              </label>
+              <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700">
+                En→த Auto
+              </span>
+            </div>
             <div className="relative">
               <input
                 type="text"
+                data-tamil-input="true"
                 {...register('nameTa')}
-                placeholder="எ.கா. காப்பர் வயர்"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 pr-9 text-sm"
+                placeholder="எ.கா. காப்பர் வயர் (type 'copper wire')"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 pr-28 text-sm"
               />
-              <button
-                type="button"
-                onClick={(e) => openKeyboard(e.currentTarget.parentElement?.querySelector('input'))}
-                className="absolute right-2 top-1.5 rounded p-1 text-slate-500 hover:bg-slate-100"
-              >
-                <Keyboard className="h-4 w-4" />
-              </button>
+              <div className="absolute right-2 top-1.5 flex items-center gap-1">
+                <VoiceInputButton
+                  defaultVoiceLang="ta-IN"
+                  onResult={(spoken) => setValue('nameTa', spoken, { shouldDirty: true, shouldValidate: true })}
+                  size="sm"
+                />
+                <button
+                  type="button"
+                  onClick={(e) =>
+                    openKeyboard(e.currentTarget.closest('.relative')?.querySelector('input'))
+                  }
+                  className="rounded p-1 text-slate-500 hover:bg-slate-100"
+                >
+                  <Keyboard className="h-4 w-4" />
+                </button>
+              </div>
             </div>
             {errors.nameTa && <p className="mt-1 text-xs text-rose-600">{errors.nameTa.message}</p>}
           </div>
@@ -394,18 +410,28 @@ export function ProductFormPage() {
             <label className="mb-1 block text-xs font-semibold text-slate-700">
               {lang === 'ta' ? 'ஆங்கில பெயர்' : 'English Product Name'}
             </label>
-            <input
-              type="text"
-              {...register('nameEn')}
-              placeholder="e.g. Copper Wire"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-            />
+            <div className="relative">
+              <input
+                type="text"
+                {...register('nameEn')}
+                placeholder="e.g. Copper Wire"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 pr-20 text-sm"
+              />
+              <div className="absolute right-2 top-1.5">
+                <VoiceInputButton
+                  defaultVoiceLang="en-IN"
+                  onResult={(spoken) => setValue('nameEn', spoken, { shouldDirty: true })}
+                  size="sm"
+                />
+              </div>
+            </div>
           </div>
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700">{t('sku')} *</label>
             <input
               type="text"
+              data-no-translit="true"
               {...register('sku')}
               placeholder="e.g. CW-001"
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase"
@@ -417,31 +443,69 @@ export function ProductFormPage() {
             <label className="mb-1 block text-xs font-semibold text-slate-700">Model Number</label>
             <input
               type="text"
+              data-no-translit="true"
               {...register('modelNumber')}
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              {lang === 'ta' ? 'தமிழ் விளக்கம்' : 'Tamil Description'}
-            </label>
-            <textarea
-              rows={2}
-              {...register('descriptionTa')}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-            />
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <label className="text-xs font-semibold text-slate-700">
+                {lang === 'ta' ? 'தமிழ் விளக்கம்' : 'Tamil Description'}
+              </label>
+              <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700">
+                En→த Auto
+              </span>
+            </div>
+            <div className="relative">
+              <textarea
+                rows={2}
+                data-tamil-input="true"
+                {...register('descriptionTa')}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 pr-28 text-sm"
+              />
+              <div className="absolute right-2 top-1.5 flex items-center gap-1">
+                <VoiceInputButton
+                  defaultVoiceLang="ta-IN"
+                  onResult={(spoken) =>
+                    setValue('descriptionTa', spoken, { shouldDirty: true })
+                  }
+                  size="sm"
+                />
+                <button
+                  type="button"
+                  onClick={(e) =>
+                    openKeyboard(e.currentTarget.closest('.relative')?.querySelector('textarea'))
+                  }
+                  className="rounded p-1 text-slate-500 hover:bg-slate-100"
+                >
+                  <Keyboard className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
           </div>
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700">
               {lang === 'ta' ? 'ஆங்கில விளக்கம்' : 'English Description'}
             </label>
-            <textarea
-              rows={2}
-              {...register('descriptionEn')}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-            />
+            <div className="relative">
+              <textarea
+                rows={2}
+                {...register('descriptionEn')}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 pr-20 text-sm"
+              />
+              <div className="absolute right-2 top-1.5">
+                <VoiceInputButton
+                  defaultVoiceLang="en-IN"
+                  onResult={(spoken) =>
+                    setValue('descriptionEn', spoken, { shouldDirty: true })
+                  }
+                  size="sm"
+                />
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -517,19 +581,29 @@ export function ProductFormPage() {
           3. {lang === 'ta' ? 'தேடல் வார்த்தைகள் (Tamil / Tanglish Aliases)' : 'Search Keywords & Aliases'}
         </h2>
         <div className="flex gap-2">
-          <input
-            type="text"
-            value={aliasInput}
-            onChange={(e) => setAliasInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                handleAddAlias();
-              }
-            }}
-            placeholder="e.g. kaapar wire, copper vair, கம்பி"
-            className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
+          <div className="relative flex-1">
+            <input
+              type="text"
+              value={aliasInput}
+              onChange={(e) => setAliasInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleAddAlias();
+                }
+              }}
+              placeholder="e.g. kaapar wire, copper vair, கம்பி"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 pr-20 text-sm"
+            />
+            <div className="absolute right-2 top-1.5">
+              <VoiceInputButton
+                defaultVoiceLang="ta-IN"
+                onResult={(spoken) => setAliasInput(spoken)}
+                replaceOnResult
+                size="sm"
+              />
+            </div>
+          </div>
           <button
             type="button"
             onClick={handleAddAlias}
@@ -643,17 +717,17 @@ export function ProductFormPage() {
         )}
       </section>
 
-      {/* 5. Variations / Pricing / Stock */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+      {/* 5. Variations & Independent Prices */}
+      <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-2">
-          <h2 className="text-sm font-bold text-slate-800">
-            5. {lang === 'ta' ? 'அளவுகள், விலைகள் & இருப்பு' : 'Variations, Independent Prices & Stock'}
+          <h2 className="text-sm font-semibold text-slate-700">
+            5. {lang === 'ta' ? 'அளவுகள் & விலைகள்' : 'Variations & Independent Prices'}
           </h2>
-          <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-800">
+          <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-700">
             <input
               type="checkbox"
               {...register('hasVariations')}
-              className="h-4 w-4 rounded border-slate-300 text-blue-700"
+              className="h-4 w-4 rounded border-slate-300 text-teal-700"
             />
             <span>
               {lang === 'ta' ? 'பல அளவுகள் (Variations) உள்ளன' : 'Product has multiple variations'}
@@ -662,7 +736,7 @@ export function ProductFormPage() {
         </div>
 
         {!hasVariations ? (
-          <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-700">{t('size')}</label>
               <input
@@ -687,7 +761,7 @@ export function ProductFormPage() {
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-blue-800">
+              <label className="mb-1 block text-xs font-medium text-indigo-800">
                 {t('electricianPrice')} (₹)
               </label>
               <input
@@ -695,7 +769,7 @@ export function ProductFormPage() {
                 disabled={!canEditElectrician}
                 {...register('baseElectricianPrice')}
                 placeholder="Leave blank if unknown"
-                className="w-full rounded-lg border border-blue-300 px-3 py-2 text-sm disabled:bg-slate-100"
+                className="w-full rounded-lg border border-indigo-300 px-3 py-2 text-sm disabled:bg-slate-100"
               />
             </div>
             <div>
@@ -710,24 +784,15 @@ export function ProductFormPage() {
                 className="w-full rounded-lg border border-emerald-300 px-3 py-2 text-sm disabled:bg-slate-100"
               />
             </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">{t('stock')}</label>
-              <input
-                type="number"
-                min={0}
-                {...register('baseStock')}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
-            </div>
           </div>
         ) : (
           <div className="space-y-3">
             {fields.map((field, idx) => (
               <div
                 key={field.id}
-                className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 space-y-3"
+                className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-3"
               >
-                <div className="grid grid-cols-1 sm:grid-cols-6 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5">
                   <div>
                     <label className="mb-1 block text-[11px] font-semibold text-slate-700">
                       {t('size')} *
@@ -767,14 +832,14 @@ export function ProductFormPage() {
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-blue-800">
+                    <label className="mb-1 block text-[11px] font-semibold text-indigo-800">
                       {t('electricianPrice')}
                     </label>
                     <input
                       type="text"
                       disabled={!canEditElectrician}
                       {...register(`variations.${idx}.electricianPrice`)}
-                      className="w-full rounded border border-blue-300 bg-white px-2.5 py-1.5 text-sm disabled:bg-slate-100"
+                      className="w-full rounded border border-indigo-300 bg-white px-2.5 py-1.5 text-sm disabled:bg-slate-100"
                     />
                   </div>
                   <div>
@@ -786,17 +851,6 @@ export function ProductFormPage() {
                       disabled={!canEditCustomer}
                       {...register(`variations.${idx}.customerPrice`)}
                       className="w-full rounded border border-emerald-300 bg-white px-2.5 py-1.5 text-sm disabled:bg-slate-100"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-slate-700">
-                      {t('stock')}
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      {...register(`variations.${idx}.stock`)}
-                      className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
                     />
                   </div>
                 </div>
@@ -863,7 +917,7 @@ export function ProductFormPage() {
         <button
           type="submit"
           disabled={isSubmitting}
-          className="rounded-xl bg-blue-700 px-6 py-2.5 text-sm font-bold text-white hover:bg-blue-800 disabled:opacity-60"
+          className="rounded-xl bg-teal-600 px-6 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-teal-700 disabled:opacity-60"
         >
           {isSubmitting ? t('loading') : t('save')}
         </button>

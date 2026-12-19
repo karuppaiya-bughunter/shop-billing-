@@ -3,7 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { AppLayout } from './components/layout/AppLayout';
 import { PERMISSIONS } from './constants/permissions';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { LanguageProvider } from './context/LanguageContext';
 import { TamilKeyboardProvider } from './context/TamilKeyboardContext';
 import { BrandsPage } from './pages/BrandsPage';
@@ -11,22 +11,27 @@ import { CataloguePage } from './pages/CataloguePage';
 import { CategoriesPage } from './pages/CategoriesPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { ExcelPage } from './pages/ExcelPage';
-import { InventoryPage } from './pages/InventoryPage';
-import { LoginPage } from './pages/LoginPage';
 import { PdfDownloadsPage } from './pages/PdfDownloadsPage';
 import { PriceHistoryPage } from './pages/PriceHistoryPage';
 import { PriceListPage } from './pages/PriceListPage';
 import { ProductDetailPage } from './pages/ProductDetailPage';
 import { ProductFormPage } from './pages/ProductFormPage';
+import { ProfileSettingsPage } from './pages/ProfileSettingsPage';
 import { ShopSettingsPage } from './pages/ShopSettingsPage';
 import { StaffPage } from './pages/StaffPage';
+import { StaffPriceListPage } from './pages/StaffPriceListPage';
 import { SubcategoriesPage } from './pages/SubcategoriesPage';
 import { UnitsPage } from './pages/UnitsPage';
+
+function RoleHomeRedirect() {
+  const { activeRole } = useAuth();
+  return <Navigate to={activeRole === 'staff' ? '/staff-price-list' : '/dashboard'} replace />;
+}
 
 export function AppRoutes() {
   return (
     <Routes>
-      <Route path="/login" element={<LoginPage />} />
+      <Route path="/login" element={<RoleHomeRedirect />} />
 
       <Route
         path="/"
@@ -36,13 +41,21 @@ export function AppRoutes() {
           </ProtectedRoute>
         }
       >
-        <Route index element={<Navigate to="/dashboard" replace />} />
-        <Route path="dashboard" element={<DashboardPage />} />
+        <Route index element={<RoleHomeRedirect />} />
+        <Route path="staff-price-list" element={<StaffPriceListPage />} />
+        <Route
+          path="dashboard"
+          element={
+            <ProtectedRoute requiredRole="admin">
+              <DashboardPage />
+            </ProtectedRoute>
+          }
+        />
 
         <Route
           path="catalogue"
           element={
-            <ProtectedRoute requiredPermission={PERMISSIONS.CATALOGUE_VIEW}>
+            <ProtectedRoute requiredRole="admin" requiredPermission={PERMISSIONS.CATALOGUE_VIEW}>
               <CataloguePage />
             </ProtectedRoute>
           }
@@ -51,7 +64,7 @@ export function AppRoutes() {
         <Route
           path="products/new"
           element={
-            <ProtectedRoute requiredPermission={PERMISSIONS.PRODUCT_CREATE}>
+            <ProtectedRoute requiredRole="admin" requiredPermission={PERMISSIONS.PRODUCT_CREATE}>
               <ProductFormPage />
             </ProtectedRoute>
           }
@@ -59,7 +72,7 @@ export function AppRoutes() {
         <Route
           path="products/:id"
           element={
-            <ProtectedRoute requiredPermission={PERMISSIONS.CATALOGUE_VIEW}>
+            <ProtectedRoute requiredRole="admin" requiredPermission={PERMISSIONS.CATALOGUE_VIEW}>
               <ProductDetailPage />
             </ProtectedRoute>
           }
@@ -67,7 +80,7 @@ export function AppRoutes() {
         <Route
           path="products/:id/edit"
           element={
-            <ProtectedRoute requiredPermission={PERMISSIONS.PRODUCT_EDIT}>
+            <ProtectedRoute requiredRole="admin" requiredPermission={PERMISSIONS.PRODUCT_EDIT}>
               <ProductFormPage />
             </ProtectedRoute>
           }
@@ -76,7 +89,7 @@ export function AppRoutes() {
         <Route
           path="categories"
           element={
-            <ProtectedRoute requiredPermission={PERMISSIONS.CATEGORY_MANAGE}>
+            <ProtectedRoute requiredRole="admin" requiredPermission={PERMISSIONS.CATEGORY_MANAGE}>
               <CategoriesPage />
             </ProtectedRoute>
           }
@@ -84,7 +97,7 @@ export function AppRoutes() {
         <Route
           path="subcategories"
           element={
-            <ProtectedRoute requiredPermission={PERMISSIONS.CATEGORY_MANAGE}>
+            <ProtectedRoute requiredRole="admin" requiredPermission={PERMISSIONS.CATEGORY_MANAGE}>
               <SubcategoriesPage />
             </ProtectedRoute>
           }
@@ -92,7 +105,7 @@ export function AppRoutes() {
         <Route
           path="brands"
           element={
-            <ProtectedRoute requiredPermission={PERMISSIONS.BRAND_MANAGE}>
+            <ProtectedRoute requiredRole="admin" requiredPermission={PERMISSIONS.BRAND_MANAGE}>
               <BrandsPage />
             </ProtectedRoute>
           }
@@ -100,7 +113,7 @@ export function AppRoutes() {
         <Route
           path="units"
           element={
-            <ProtectedRoute requiredPermission={PERMISSIONS.UNIT_MANAGE}>
+            <ProtectedRoute requiredRole="admin" requiredPermission={PERMISSIONS.UNIT_MANAGE}>
               <UnitsPage />
             </ProtectedRoute>
           }
@@ -109,7 +122,7 @@ export function AppRoutes() {
         <Route
           path="electrician-price-list"
           element={
-            <ProtectedRoute requiredPermission={PERMISSIONS.PRICE_VIEW_ELECTRICIAN}>
+            <ProtectedRoute requiredRole="admin" requiredPermission={PERMISSIONS.PRICE_VIEW_ELECTRICIAN}>
               <PriceListPage mode="electrician" />
             </ProtectedRoute>
           }
@@ -117,24 +130,17 @@ export function AppRoutes() {
         <Route
           path="customer-price-list"
           element={
-            <ProtectedRoute requiredPermission={PERMISSIONS.PRICE_VIEW_CUSTOMER}>
+            <ProtectedRoute requiredRole="admin" requiredPermission={PERMISSIONS.PRICE_VIEW_CUSTOMER}>
               <PriceListPage mode="customer" />
             </ProtectedRoute>
           }
         />
 
-        <Route
-          path="inventory"
-          element={
-            <ProtectedRoute requiredPermission={PERMISSIONS.CATALOGUE_VIEW}>
-              <InventoryPage />
-            </ProtectedRoute>
-          }
-        />
+        <Route path="inventory" element={<RoleHomeRedirect />} />
         <Route
           path="price-history"
           element={
-            <ProtectedRoute requiredPermission={PERMISSIONS.PRICE_HISTORY_VIEW}>
+            <ProtectedRoute requiredRole="admin" requiredPermission={PERMISSIONS.PRICE_HISTORY_VIEW}>
               <PriceHistoryPage />
             </ProtectedRoute>
           }
@@ -143,6 +149,7 @@ export function AppRoutes() {
           path="excel"
           element={
             <ProtectedRoute
+              requiredRole="admin"
               requiredAnyPermissions={[PERMISSIONS.EXCEL_EXPORT, PERMISSIONS.EXCEL_IMPORT]}
             >
               <ExcelPage />
@@ -153,6 +160,7 @@ export function AppRoutes() {
           path="pdfs"
           element={
             <ProtectedRoute
+              requiredRole="admin"
               requiredAnyPermissions={[
                 PERMISSIONS.PDF_DOWNLOAD_ELECTRICIAN,
                 PERMISSIONS.PDF_DOWNLOAD_CUSTOMER,
@@ -179,9 +187,10 @@ export function AppRoutes() {
             </ProtectedRoute>
           }
         />
+        <Route path="profile" element={<ProfileSettingsPage />} />
       </Route>
 
-      <Route path="*" element={<Navigate to="/dashboard" replace />} />
+      <Route path="*" element={<RoleHomeRedirect />} />
     </Routes>
   );
 }

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Boxes, History, Search } from 'lucide-react';
 import { apiClient, getApiErrorMessage } from '../api/client';
+import { VoiceInputButton } from '../components/common/VoiceInputButton';
 import { PERMISSIONS } from '../constants/permissions';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -127,8 +128,16 @@ export function InventoryPage() {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="SKU / Product..."
-            className="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 py-2 text-sm"
+            className="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-20 py-2 text-sm"
           />
+          <div className="absolute right-2 top-1.5">
+            <VoiceInputButton
+              defaultVoiceLang={lang === 'ta' ? 'ta-IN' : 'en-IN'}
+              onResult={(spoken) => setQ(spoken)}
+              replaceOnResult
+              size="sm"
+            />
+          </div>
         </div>
         {tab === 'stock' && (
           <select

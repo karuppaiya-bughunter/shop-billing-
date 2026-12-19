@@ -62,8 +62,8 @@ export async function generatePriceListPdfBuffer(options: {
 }): Promise<Buffer> {
   const settings = await ShopSetting.findOne({ key: 'default' }).lean();
   const currency = settings?.currencySymbol || '₹';
-  const shopNameTa = settings?.shopNameTa || 'மின்சாரம் & குழாய் பொருட்கள் கடை';
-  const shopNameEn = settings?.shopNameEn || 'Electrical & Plumbing Shop';
+  const shopNameTa = settings?.shopNameTa || 'REK Shop';
+  const shopNameEn = settings?.shopNameEn || 'REK Shop';
   const address = options.lang === 'ta' ? settings?.addressTa || settings?.addressEn || '' : settings?.addressEn || settings?.addressTa || '';
   const contact = [settings?.contactNumber, settings?.email].filter(Boolean).join(' | ');
   const logoSrc = await resolveLogoDataUri(

@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { apiClient, getApiErrorMessage } from '../api/client';
+import { VoiceInputButton } from '../components/common/VoiceInputButton';
 import { PERMISSIONS } from '../constants/permissions';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -25,7 +26,6 @@ export function CataloguePage() {
   const [categoryId, setCategoryId] = useState(searchParams.get('categoryId') || '');
   const [subcategoryId, setSubcategoryId] = useState(searchParams.get('subcategoryId') || '');
   const [brandId, setBrandId] = useState(searchParams.get('brandId') || '');
-  const [stockStatus, setStockStatus] = useState('all');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [page, setPage] = useState(1);
 
@@ -85,7 +85,6 @@ export function CataloguePage() {
           categoryId: categoryId || undefined,
           subcategoryId: subcategoryId || undefined,
           brandId: brandId || undefined,
-          stockStatus: stockStatus !== 'all' ? stockStatus : undefined,
           page,
           limit: 24,
         },
@@ -98,7 +97,7 @@ export function CataloguePage() {
     } finally {
       setLoading(false);
     }
-  }, [q, categoryId, subcategoryId, brandId, stockStatus, page]);
+  }, [q, categoryId, subcategoryId, brandId, page]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -118,20 +117,20 @@ export function CataloguePage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">{t('catalogue')}</h1>
-          <p className="text-xs text-slate-500">
+          <h1 className="text-xl font-semibold text-slate-700">{t('catalogue')}</h1>
+          <p className="text-xs font-medium text-slate-500">
             {total} {lang === 'ta' ? 'பொருட்கள்' : 'products'}
           </p>
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5">
+          <div className="inline-flex rounded-xl border border-teal-200 bg-white p-0.5">
             <button
               type="button"
               onClick={() => setViewMode('grid')}
               aria-label="Grid view"
-              className={`rounded-md p-1.5 ${
-                viewMode === 'grid' ? 'bg-blue-700 text-white' : 'text-slate-600'
+              className={`rounded-lg p-1.5 ${
+                viewMode === 'grid' ? 'bg-teal-600 text-white' : 'text-slate-600'
               }`}
             >
               <Grid className="h-4 w-4" />
@@ -140,8 +139,8 @@ export function CataloguePage() {
               type="button"
               onClick={() => setViewMode('list')}
               aria-label="List view"
-              className={`rounded-md p-1.5 ${
-                viewMode === 'list' ? 'bg-blue-700 text-white' : 'text-slate-600'
+              className={`rounded-lg p-1.5 ${
+                viewMode === 'list' ? 'bg-teal-600 text-white' : 'text-slate-600'
               }`}
             >
               <List className="h-4 w-4" />
@@ -151,7 +150,7 @@ export function CataloguePage() {
           {hasPermission(PERMISSIONS.PRODUCT_CREATE) && (
             <Link
               to="/products/new"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-3.5 py-2 text-sm font-semibold text-white hover:bg-blue-800"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-3.5 py-2 text-sm font-semibold text-white shadow-xs hover:bg-teal-700"
             >
               <PlusCircle className="h-4 w-4" />
               <span>{t('addProduct')}</span>
@@ -161,7 +160,7 @@ export function CataloguePage() {
       </div>
 
       {/* Search & Filters */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs space-y-3">
+      <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm space-y-3">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
           <input
@@ -175,22 +174,34 @@ export function CataloguePage() {
             }}
             placeholder={t('searchPlaceholder')}
             aria-label={t('searchPlaceholder')}
-            className="w-full rounded-lg border border-slate-300 pl-9 pr-10 py-2 text-sm focus:border-blue-600 focus:outline-none"
+            className="w-full rounded-xl border border-slate-300 pl-9 pr-28 py-2 text-sm font-medium text-slate-700 focus:border-teal-600 focus:outline-none"
           />
-          <button
-            type="button"
-            onClick={(e) => {
-              const input = e.currentTarget.parentElement?.querySelector('input');
-              openKeyboard(input);
-            }}
-            title={t('tamilKeyboard')}
-            className="absolute right-2 top-1.5 rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-blue-700"
-          >
-            <Keyboard className="h-4 w-4" />
-          </button>
+          <div className="absolute right-2 top-1.5 flex items-center gap-1">
+            <VoiceInputButton
+              defaultVoiceLang={lang === 'ta' ? 'ta-IN' : 'en-IN'}
+              onResult={(spoken) => {
+                setQ(spoken);
+                setPage(1);
+                setSearchParams(spoken ? { q: spoken } : {});
+              }}
+              replaceOnResult
+              size="sm"
+            />
+            <button
+              type="button"
+              onClick={(e) => {
+                const input = e.currentTarget.closest('.relative')?.querySelector('input');
+                openKeyboard(input);
+              }}
+              title={t('tamilKeyboard')}
+              className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-teal-700"
+            >
+              <Keyboard className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <select
             value={categoryId}
             onChange={(e) => {
@@ -230,7 +241,7 @@ export function CataloguePage() {
               setBrandId(e.target.value);
               setPage(1);
             }}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700"
           >
             <option value="">{t('allBrands')}</option>
             {brands.map((b) => (
@@ -238,20 +249,6 @@ export function CataloguePage() {
                 {localizedName(b.nameTa, b.nameEn)}
               </option>
             ))}
-          </select>
-
-          <select
-            value={stockStatus}
-            onChange={(e) => {
-              setStockStatus(e.target.value);
-              setPage(1);
-            }}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-          >
-            <option value="all">{t('stock')}: All</option>
-            <option value="in_stock">{t('inStock')}</option>
-            <option value="low_stock">{t('lowStock')}</option>
-            <option value="out_of_stock">{t('outOfStock')}</option>
           </select>
         </div>
       </div>
@@ -263,11 +260,11 @@ export function CataloguePage() {
       )}
 
       {loading ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
+        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
           {t('loading')}
         </div>
       ) : products.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
+        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
           {t('noResults')}
         </div>
       ) : viewMode === 'grid' ? (
@@ -281,7 +278,7 @@ export function CataloguePage() {
               <Link
                 key={p._id}
                 to={`/products/${p._id}`}
-                className="group flex flex-col rounded-xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-blue-400 hover:shadow-md transition-all"
+                className="group flex flex-col rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm hover:border-teal-400 hover:shadow-md transition-all"
               >
                 <div className="aspect-[4/3] w-full bg-slate-100 flex items-center justify-center overflow-hidden">
                   {p.primaryImageUrl ? (
@@ -296,42 +293,40 @@ export function CataloguePage() {
                 </div>
                 <div className="flex flex-1 flex-col p-4">
                   <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
-                    <span className="truncate font-medium">
+                    <span className="truncate font-semibold text-teal-700">
                       {cat ? localizedName(cat.nameTa, cat.nameEn) : ''}
                     </span>
-                    <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 font-mono">
+                    <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-slate-600">
                       {p.sku}
                     </span>
                   </div>
-                  <h2 className="mt-1 font-bold text-slate-900 line-clamp-1">{p.nameTa}</h2>
-                  {p.nameEn && (
-                    <p className="text-xs text-slate-600 line-clamp-1">{p.nameEn}</p>
-                  )}
-                  {brand && (
-                    <p className="mt-1 text-xs text-slate-500">
-                      {localizedName(brand.nameTa, brand.nameEn)}
-                    </p>
-                  )}
+                  <h2 className="mt-1 font-semibold text-slate-700 truncate">{p.nameTa}</h2>
+                  <p className="text-xs font-medium text-slate-500 truncate min-h-[16px]">
+                    {p.nameEn || '\u00A0'}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500 truncate min-h-[16px]">
+                    {brand ? localizedName(brand.nameTa, brand.nameEn) : '\u00A0'}
+                  </p>
 
-                  <div className="mt-3 pt-3 border-t border-slate-100 space-y-1 text-xs">
+                  <div className="mt-auto pt-3 border-t border-slate-100 space-y-1.5 text-xs">
                     {p.hasVariations && p.variations.length > 0 ? (
                       <>
-                        <p className="font-medium text-blue-700">
+                        <p className="font-semibold text-teal-700 truncate">
                           {p.variations.length} {lang === 'ta' ? 'அளவுகள்' : 'variations'} (
                           {firstVar?.size}...)
                         </p>
                         {canViewElec && (
-                          <div className="flex justify-between">
-                            <span className="text-slate-500">{t('electricianPrice')}:</span>
-                            <span className="font-bold text-blue-800">
+                          <div className="flex justify-between rounded-lg bg-indigo-50/70 px-2.5 py-1">
+                            <span className="text-indigo-700">{t('electricianPrice')}:</span>
+                            <span className="font-semibold text-indigo-800">
                               {formatPrice(firstVar?.electricianPrice)}
                             </span>
                           </div>
                         )}
                         {canViewCust && (
-                          <div className="flex justify-between">
-                            <span className="text-slate-500">{t('customerPrice')}:</span>
-                            <span className="font-bold text-emerald-800">
+                          <div className="flex justify-between rounded-lg bg-emerald-50/70 px-2.5 py-1">
+                            <span className="text-emerald-700">{t('customerPrice')}:</span>
+                            <span className="font-semibold text-emerald-800">
                               {formatPrice(firstVar?.customerPrice)}
                             </span>
                           </div>
@@ -339,18 +334,21 @@ export function CataloguePage() {
                       </>
                     ) : (
                       <>
+                        <p className="font-semibold text-slate-500 truncate">
+                          {p.baseSize || (lang === 'ta' ? 'நிலையான அளவு' : 'Standard size')}
+                        </p>
                         {canViewElec && (
-                          <div className="flex justify-between">
-                            <span className="text-slate-500">{t('electricianPrice')}:</span>
-                            <span className="font-bold text-blue-800">
+                          <div className="flex justify-between rounded-lg bg-indigo-50/70 px-2.5 py-1">
+                            <span className="text-indigo-700">{t('electricianPrice')}:</span>
+                            <span className="font-semibold text-indigo-800">
                               {formatPrice(p.baseElectricianPrice)}
                             </span>
                           </div>
                         )}
                         {canViewCust && (
-                          <div className="flex justify-between">
-                            <span className="text-slate-500">{t('customerPrice')}:</span>
-                            <span className="font-bold text-emerald-800">
+                          <div className="flex justify-between rounded-lg bg-emerald-50/70 px-2.5 py-1">
+                            <span className="text-emerald-700">{t('customerPrice')}:</span>
+                            <span className="font-semibold text-emerald-800">
                               {formatPrice(p.baseCustomerPrice)}
                             </span>
                           </div>
@@ -358,34 +356,29 @@ export function CataloguePage() {
                       </>
                     )}
                   </div>
-
-                  <div className="mt-2 flex items-center justify-between">
-                    <StockBadge state={p.stockState} qty={p.totalStock ?? p.baseStock} t={t} />
-                  </div>
                 </div>
               </Link>
             );
           })}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-xs">
+        <div className="overflow-x-auto rounded-2xl border border-slate-200/80 bg-white shadow-sm">
           <table className="min-w-full divide-y divide-slate-200 text-sm">
-            <thead className="bg-slate-50">
+            <thead className="bg-teal-50/80">
               <tr>
-                <th className="px-4 py-3 text-left font-semibold text-slate-700">Product</th>
-                <th className="px-4 py-3 text-left font-semibold text-slate-700">{t('sku')}</th>
-                <th className="px-4 py-3 text-left font-semibold text-slate-700">{t('category')}</th>
+                <th className="px-4 py-3 text-left font-semibold text-teal-900">Product</th>
+                <th className="px-4 py-3 text-left font-semibold text-teal-900">{t('sku')}</th>
+                <th className="px-4 py-3 text-left font-semibold text-teal-900">{t('category')}</th>
                 {canViewElec && (
-                  <th className="px-4 py-3 text-right font-semibold text-slate-700">
+                  <th className="px-4 py-3 text-right font-semibold text-indigo-800">
                     {t('electricianPrice')}
                   </th>
                 )}
                 {canViewCust && (
-                  <th className="px-4 py-3 text-right font-semibold text-slate-700">
+                  <th className="px-4 py-3 text-right font-semibold text-emerald-800">
                     {t('customerPrice')}
                   </th>
                 )}
-                <th className="px-4 py-3 text-center font-semibold text-slate-700">{t('stock')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -398,22 +391,22 @@ export function CataloguePage() {
                 const custPrice = p.hasVariations ? firstVar?.customerPrice : p.baseCustomerPrice;
 
                 return (
-                  <tr key={p._id} className="hover:bg-slate-50">
+                  <tr key={p._id} className="hover:bg-teal-50/30">
                     <td className="px-4 py-3">
                       <Link
                         to={`/products/${p._id}`}
-                        className="font-semibold text-blue-700 hover:underline"
+                        className="font-semibold text-teal-700 hover:underline"
                       >
                         {p.nameTa}
                       </Link>
                       {p.nameEn && <p className="text-xs text-slate-500">{p.nameEn}</p>}
                     </td>
-                    <td className="px-4 py-3 font-mono text-xs">{p.sku}</td>
+                    <td className="px-4 py-3 font-mono text-xs text-slate-600">{p.sku}</td>
                     <td className="px-4 py-3 text-xs text-slate-600">
                       {cat ? localizedName(cat.nameTa, cat.nameEn) : '-'}
                     </td>
                     {canViewElec && (
-                      <td className="px-4 py-3 text-right font-semibold text-blue-800">
+                      <td className="px-4 py-3 text-right font-semibold text-indigo-800">
                         {formatPrice(elecPrice)}
                       </td>
                     )}
@@ -422,9 +415,6 @@ export function CataloguePage() {
                         {formatPrice(custPrice)}
                       </td>
                     )}
-                    <td className="px-4 py-3 text-center">
-                      <StockBadge state={p.stockState} qty={p.totalStock ?? p.baseStock} t={t} />
-                    </td>
                   </tr>
                 );
               })}
@@ -458,35 +448,5 @@ export function CataloguePage() {
         </div>
       )}
     </div>
-  );
-}
-
-function StockBadge({
-  state,
-  qty,
-  t,
-}: {
-  state?: 'in_stock' | 'low_stock' | 'out_of_stock';
-  qty: number;
-  t: ReturnType<typeof useLanguage>['t'];
-}) {
-  if (state === 'out_of_stock' || qty <= 0) {
-    return (
-      <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-semibold text-rose-800">
-        {t('outOfStock')} (0)
-      </span>
-    );
-  }
-  if (state === 'low_stock') {
-    return (
-      <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
-        {t('lowStock')} ({qty})
-      </span>
-    );
-  }
-  return (
-    <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
-      {t('inStock')} ({qty})
-    </span>
   );
 }

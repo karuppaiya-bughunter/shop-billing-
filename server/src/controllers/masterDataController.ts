@@ -17,22 +17,71 @@ export async function listCategories(req: Request, res: Response, next: NextFunc
     const activeOnly = req.query.activeOnly === 'true';
     const filter = activeOnly ? { isActive: true } : {};
 
-    const [categories, productCounts, subCounts] = await Promise.all([
+    const [categories, productStats, subCounts] = await Promise.all([
       Category.find(filter).sort({ sortOrder: 1, nameTa: 1 }).lean(),
-      Product.aggregate([{ $group: { _id: '$categoryId', count: { $sum: 1 } } }]),
+      Product.aggregate([
+        { $sort: { updatedAt: -1 } },
+        {
+          $group: {
+            _id: '$categoryId',
+            count: { $sum: 1 },
+            products: {
+              $push: {
+                _id: '$_id',
+                nameTa: '$nameTa',
+                nameEn: '$nameEn',
+                sku: '$sku',
+                imageUrl: '$primaryImageUrl',
+              },
+            },
+          },
+        },
+      ]),
       Subcategory.aggregate([{ $group: { _id: '$categoryId', count: { $sum: 1 } } }]),
     ]);
 
-    const prodMap = new Map(productCounts.map((p) => [String(p._id), p.count as number]));
+    const prodMap = new Map(productStats.map((p) => [String(p._id), p.count as number]));
+    const sampleProductsMap = new Map<
+      string,
+      Array<{ _id: string; nameTa: string; nameEn: string; sku: string; imageUrl: string }>
+    >(
+      productStats.map((p) => [
+        String(p._id),
+        ((p.products || []) as Array<{
+          _id: mongoose.Types.ObjectId;
+          nameTa: string;
+          nameEn: string;
+          sku: string;
+          imageUrl?: string;
+        }>)
+          .slice(0, 8)
+          .map((item) => ({
+            _id: String(item._id),
+            nameTa: item.nameTa || '',
+            nameEn: item.nameEn || '',
+            sku: item.sku || '',
+            imageUrl: item.imageUrl || '',
+          })),
+      ])
+    );
     const subMap = new Map(subCounts.map((s) => [String(s._id), s.count as number]));
 
     res.json({
       success: true,
-      items: categories.map((c) => ({
-        ...c,
-        productCount: prodMap.get(c._id.toString()) || 0,
-        subcategoryCount: subMap.get(c._id.toString()) || 0,
-      })),
+      items: categories.map((c) => {
+        const cid = c._id.toString();
+        const sampleProducts = sampleProductsMap.get(cid) || [];
+        const sampleProductImages = sampleProducts
+          .map((sp) => sp.imageUrl)
+          .filter((url) => Boolean(url));
+        return {
+          ...c,
+          productCount: prodMap.get(cid) || 0,
+          subcategoryCount: subMap.get(cid) || 0,
+          sampleProductImages,
+          sampleProducts,
+        };
+      }),
     });
   } catch (err) {
     next(err);

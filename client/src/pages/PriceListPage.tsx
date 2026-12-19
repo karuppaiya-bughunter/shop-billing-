@@ -1,6 +1,20 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Download, Keyboard, Search, ShieldCheck, UserCheck } from 'lucide-react';
+import {
+  Download,
+  Edit2,
+  ExternalLink,
+  FileUp,
+  Keyboard,
+  Search,
+  ShieldCheck,
+  Trash2,
+  UserCheck,
+  X,
+} from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { apiClient, getApiErrorMessage } from '../api/client';
+import { ToastBanner } from '../components/common/ToastBanner';
+import { VoiceInputButton } from '../components/common/VoiceInputButton';
 import { PERMISSIONS } from '../constants/permissions';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -26,7 +40,18 @@ export function PriceListPage({ mode }: { mode: 'electrician' | 'customer' }) {
   const [size, setSize] = useState('');
   const [loading, setLoading] = useState(true);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
+  const [editModal, setEditModal] = useState<{
+    row: PriceListRow;
+    priceValue: string;
+    reason: string;
+  } | null>(null);
+
+  const [deleteModal, setDeleteModal] = useState<PriceListRow | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -124,12 +149,82 @@ export function PriceListPage({ mode }: { mode: 'electrician' | 'customer' }) {
   };
 
   const currency = shopSettings?.currencySymbol || '₹';
-  const canDownloadPdf =
-    mode === 'electrician'
-      ? hasPermission(PERMISSIONS.PDF_DOWNLOAD_ELECTRICIAN)
-      : hasPermission(PERMISSIONS.PDF_DOWNLOAD_CUSTOMER);
-
   const isElectrician = mode === 'electrician';
+  const canDownloadPdf = isElectrician
+    ? hasPermission(PERMISSIONS.PDF_DOWNLOAD_ELECTRICIAN)
+    : hasPermission(PERMISSIONS.PDF_DOWNLOAD_CUSTOMER);
+  const canEditPrice = isElectrician
+    ? hasPermission(PERMISSIONS.PRICE_EDIT_ELECTRICIAN)
+    : hasPermission(PERMISSIONS.PRICE_EDIT_CUSTOMER);
+  const canEditProduct = hasPermission(PERMISSIONS.PRODUCT_EDIT);
+  const canDeleteProduct = hasPermission(PERMISSIONS.PRODUCT_DELETE);
+  const showActionsCol = canEditPrice || canEditProduct || canDeleteProduct;
+
+  const openEditRow = (row: PriceListRow) => {
+    const currentPrice = isElectrician ? row.electricianPrice : row.customerPrice;
+    setError('');
+    setSuccess('');
+    setEditModal({
+      row,
+      priceValue: currentPrice ?? '',
+      reason: '',
+    });
+  };
+
+  const handleSaveRowPrice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editModal) return;
+    setSavingEdit(true);
+    setError('');
+    setSuccess('');
+    try {
+      const trimmed = editModal.priceValue.trim();
+      const payload = isElectrician
+        ? {
+            variationId: editModal.row.variationId,
+            electricianPrice: trimmed === '' ? null : trimmed,
+            reason: editModal.reason.trim() || 'Updated from Electrician Price List',
+          }
+        : {
+            variationId: editModal.row.variationId,
+            customerPrice: trimmed === '' ? null : trimmed,
+            reason: editModal.reason.trim() || 'Updated from Customer Price List',
+          };
+
+      await apiClient.patch(`/products/${editModal.row.productId}/prices`, payload);
+      setEditModal(null);
+      setSuccess(lang === 'ta' ? 'விலை புதுப்பிக்கப்பட்டது' : 'Price updated successfully');
+      await loadPriceList();
+    } catch (err) {
+      setError(getApiErrorMessage(err));
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleConfirmDelete = async (scope: 'variation' | 'product') => {
+    if (!deleteModal) return;
+    setDeleting(true);
+    setError('');
+    setSuccess('');
+    try {
+      if (scope === 'variation' && deleteModal.variationId) {
+        await apiClient.delete(
+          `/products/${deleteModal.productId}/variations/${deleteModal.variationId}`
+        );
+        setSuccess(lang === 'ta' ? 'மாறுபாடு நீக்கப்பட்டது' : 'Variation deleted successfully');
+      } else {
+        await apiClient.delete(`/products/${deleteModal.productId}`);
+        setSuccess(lang === 'ta' ? 'பொருள் நீக்கப்பட்டது' : 'Product deleted successfully');
+      }
+      setDeleteModal(null);
+      await loadPriceList();
+    } catch (err) {
+      setError(getApiErrorMessage(err));
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   return (
     <div className="space-y-5">
@@ -156,21 +251,35 @@ export function PriceListPage({ mode }: { mode: 'electrician' | 'customer' }) {
           </div>
         </div>
 
-        {canDownloadPdf && (
-          <button
-            type="button"
-            disabled={downloadingPdf}
-            onClick={handleDownloadPdf}
-            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-60 ${
-              isElectrician
-                ? 'bg-blue-700 hover:bg-blue-800'
-                : 'bg-emerald-700 hover:bg-emerald-800'
-            }`}
-          >
-            <Download className="h-4 w-4" />
-            <span>{downloadingPdf ? t('loading') : t('downloadPdf')}</span>
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {(hasPermission(PERMISSIONS.EXCEL_IMPORT) ||
+            hasPermission(
+              isElectrician ? PERMISSIONS.PRICE_EDIT_ELECTRICIAN : PERMISSIONS.PRICE_EDIT_CUSTOMER
+            )) && (
+            <Link
+              to={`/excel?tab=price-list&mode=${mode}`}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              <FileUp className="h-4 w-4 text-blue-700" />
+              <span>{lang === 'ta' ? 'Excel / PDF விலை பதிவேற்றம்' : 'Update via Excel / PDF'}</span>
+            </Link>
+          )}
+          {canDownloadPdf && (
+            <button
+              type="button"
+              disabled={downloadingPdf}
+              onClick={handleDownloadPdf}
+              className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-60 ${
+                isElectrician
+                  ? 'bg-blue-700 hover:bg-blue-800'
+                  : 'bg-emerald-700 hover:bg-emerald-800'
+              }`}
+            >
+              <Download className="h-4 w-4" />
+              <span>{downloadingPdf ? t('loading') : t('downloadPdf')}</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Filters */}
@@ -182,15 +291,25 @@ export function PriceListPage({ mode }: { mode: 'electrician' | 'customer' }) {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder={t('searchPlaceholder')}
-            className="w-full rounded-lg border border-slate-300 pl-9 pr-10 py-2 text-sm"
+            className="w-full rounded-lg border border-slate-300 pl-9 pr-28 py-2 text-sm"
           />
-          <button
-            type="button"
-            onClick={(e) => openKeyboard(e.currentTarget.parentElement?.querySelector('input'))}
-            className="absolute right-2 top-1.5 rounded p-1 text-slate-500 hover:bg-slate-100"
-          >
-            <Keyboard className="h-4 w-4" />
-          </button>
+          <div className="absolute right-2 top-1.5 flex items-center gap-1">
+            <VoiceInputButton
+              defaultVoiceLang={lang === 'ta' ? 'ta-IN' : 'en-IN'}
+              onResult={(spoken) => setQ(spoken)}
+              replaceOnResult
+              size="sm"
+            />
+            <button
+              type="button"
+              onClick={(e) =>
+                openKeyboard(e.currentTarget.closest('.relative')?.querySelector('input'))
+              }
+              className="rounded p-1 text-slate-500 hover:bg-slate-100"
+            >
+              <Keyboard className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
@@ -264,69 +383,406 @@ export function PriceListPage({ mode }: { mode: 'electrician' | 'customer' }) {
           {error}
         </div>
       )}
+      <ToastBanner message={success} onClose={() => setSuccess('')} />
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-xs">
-        <table className="min-w-full divide-y divide-slate-200 text-sm">
-          <thead className={isElectrician ? 'bg-blue-950 text-white' : 'bg-emerald-950 text-white'}>
-            <tr>
-              <th className="px-4 py-3 text-left font-semibold">#</th>
-              <th className="px-4 py-3 text-left font-semibold">{t('category')}</th>
-              <th className="px-4 py-3 text-left font-semibold">Product</th>
-              <th className="px-4 py-3 text-left font-semibold">{t('sku')}</th>
-              <th className="px-4 py-3 text-left font-semibold">{t('size')}</th>
-              <th className="px-4 py-3 text-left font-semibold">{t('unit')}</th>
-              <th className="px-4 py-3 text-right font-semibold">
-                {isElectrician ? t('electricianPrice') : t('customerPrice')}
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {loading ? (
+      <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-4 py-2.5 text-xs font-medium text-slate-600">
+          <span>
+            {lang === 'ta'
+              ? `மொத்தம் ${rows.length} பொருட்கள்`
+              : `Showing ${rows.length} item${rows.length === 1 ? '' : 's'}`}
+          </span>
+          <span
+            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+              isElectrician
+                ? 'bg-indigo-100 text-indigo-800'
+                : 'bg-emerald-100 text-emerald-800'
+            }`}
+          >
+            {isElectrician ? t('electricianPrice') : t('customerPrice')} ({currency})
+          </span>
+        </div>
+
+        {/* Desktop & Tablet Clean 5-Column Table (No Horizontal Scroll) */}
+        <div className="hidden md:block">
+          <table className="w-full divide-y divide-slate-200 text-sm">
+            <thead
+              className={
+                isElectrician ? 'bg-indigo-800 text-white' : 'bg-emerald-800 text-white'
+              }
+            >
               <tr>
-                <td colSpan={7} className="px-4 py-6 text-center text-slate-500">
-                  {t('loading')}
-                </td>
+                <th className="w-10 px-3 py-3 text-center text-xs font-semibold">#</th>
+                <th className="px-3 py-3 text-left text-xs font-semibold">
+                  {lang === 'ta' ? 'பொருள்' : 'Product'}
+                </th>
+                <th className="w-36 px-3 py-3 text-left text-xs font-semibold">
+                  {t('size')} / {t('unit')}
+                </th>
+                <th className="w-32 px-3 py-3 text-right text-xs font-semibold">
+                  {isElectrician ? t('electricianPrice') : t('customerPrice')}
+                </th>
+                {showActionsCol && (
+                  <th className="w-24 px-3 py-3 text-right text-xs font-semibold">
+                    {lang === 'ta' ? 'செயல்கள்' : 'Actions'}
+                  </th>
+                )}
               </tr>
-            ) : rows.length === 0 ? (
-              <tr>
-                <td colSpan={7} className="px-4 py-6 text-center text-slate-500">
-                  {t('noResults')}
-                </td>
-              </tr>
-            ) : (
-              rows.map((r, idx) => {
-                const priceVal = isElectrician ? r.electricianPrice : r.customerPrice;
-                return (
-                  <tr key={`${r.productId}-${r.variationId || 'base'}`} className="hover:bg-slate-50">
-                    <td className="px-4 py-3 text-xs text-slate-500">{idx + 1}</td>
-                    <td className="px-4 py-3 text-xs text-slate-600">
-                      {localizedName(r.categoryNameTa, r.categoryNameEn)}
-                    </td>
-                    <td className="px-4 py-3">
-                      <p className="font-semibold text-slate-900">{r.nameTa}</p>
-                      {r.nameEn && <p className="text-xs text-slate-500">{r.nameEn}</p>}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-xs">{r.sku}</td>
-                    <td className="px-4 py-3 font-medium">{r.size}</td>
-                    <td className="px-4 py-3 text-xs text-slate-600">
-                      {r.unitSymbol || localizedName(r.unitNameTa, r.unitNameEn) || '-'}
-                    </td>
-                    <td
-                      className={`px-4 py-3 text-right font-bold ${
-                        isElectrician ? 'text-blue-800' : 'text-emerald-800'
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {loading ? (
+                <tr>
+                  <td colSpan={showActionsCol ? 5 : 4} className="px-4 py-8 text-center text-slate-500">
+                    {t('loading')}
+                  </td>
+                </tr>
+              ) : rows.length === 0 ? (
+                <tr>
+                  <td colSpan={showActionsCol ? 5 : 4} className="px-4 py-8 text-center text-slate-500">
+                    {t('noResults')}
+                  </td>
+                </tr>
+              ) : (
+                rows.map((r, idx) => {
+                  const priceVal = isElectrician ? r.electricianPrice : r.customerPrice;
+                  const categoryLabel = localizedName(r.categoryNameTa, r.categoryNameEn);
+                  const unitLabel = r.unitSymbol || localizedName(r.unitNameTa, r.unitNameEn) || '';
+
+                  return (
+                    <tr
+                      key={`${r.productId}-${r.variationId || 'base'}`}
+                      className={`align-middle transition-colors odd:bg-white even:bg-slate-50/40 ${
+                        isElectrician ? 'hover:bg-indigo-50/40' : 'hover:bg-emerald-50/40'
                       }`}
                     >
-                      {priceVal !== null && priceVal !== undefined
-                        ? `${currency}${priceVal}`
-                        : t('priceUnavailable')}
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
+                      <td className="px-3 py-3 text-center text-xs font-semibold tabular-nums text-slate-400">
+                        {idx + 1}
+                      </td>
+                      <td className="px-3 py-3 min-w-0">
+                        <p className="font-semibold text-slate-800 leading-snug">{r.nameTa}</p>
+                        <p className="mt-0.5 text-xs text-slate-500 leading-snug">
+                          {r.nameEn ? `${r.nameEn} · ` : ''}
+                          <span className="font-mono text-[11px] text-slate-600">{r.sku}</span>
+                          {categoryLabel ? ` · ${categoryLabel}` : ''}
+                        </p>
+                      </td>
+                      <td className="px-3 py-3 text-xs font-semibold text-slate-700">
+                        <span>{r.size || '-'}</span>
+                        {unitLabel && (
+                          <span className="ml-1 font-normal text-slate-500">({unitLabel})</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-3 text-right whitespace-nowrap">
+                        {priceVal !== null && priceVal !== undefined ? (
+                          <span
+                            className={`inline-flex items-center justify-end rounded-lg border px-2.5 py-1 text-sm font-bold tabular-nums ${
+                              isElectrician
+                                ? 'border-indigo-200 bg-indigo-50 text-indigo-900'
+                                : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                            }`}
+                          >
+                            {currency}
+                            {priceVal}
+                          </span>
+                        ) : (
+                          <span className="text-xs font-medium text-slate-400">
+                            {t('priceUnavailable')}
+                          </span>
+                        )}
+                      </td>
+                      {showActionsCol && (
+                        <td className="px-3 py-3 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center justify-end gap-1">
+                            {(canEditPrice || canEditProduct) && (
+                              <button
+                                type="button"
+                                onClick={() => openEditRow(r)}
+                                title={t('edit')}
+                                aria-label={`Edit ${r.nameEn || r.nameTa}`}
+                                className="rounded-lg border border-teal-200 bg-teal-50 p-1.5 text-teal-800 hover:bg-teal-100"
+                              >
+                                <Edit2 className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                            {canDeleteProduct && (
+                              <button
+                                type="button"
+                                onClick={() => setDeleteModal(r)}
+                                title={t('delete')}
+                                aria-label={`Delete ${r.nameEn || r.nameTa}`}
+                                className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-700 hover:bg-rose-100"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Mobile Simple Card List (No Horizontal Scroll) */}
+        <div className="divide-y divide-slate-100 md:hidden">
+          {loading ? (
+            <div className="p-6 text-center text-sm text-slate-500">{t('loading')}</div>
+          ) : rows.length === 0 ? (
+            <div className="p-6 text-center text-sm text-slate-500">{t('noResults')}</div>
+          ) : (
+            rows.map((r) => {
+              const priceVal = isElectrician ? r.electricianPrice : r.customerPrice;
+              const categoryLabel = localizedName(r.categoryNameTa, r.categoryNameEn);
+              const unitLabel = r.unitSymbol || localizedName(r.unitNameTa, r.unitNameEn) || '';
+              return (
+                <div key={`m-${r.productId}-${r.variationId || 'base'}`} className="p-3.5 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-slate-800">{r.nameTa}</p>
+                      {r.nameEn && <p className="text-xs text-slate-500">{r.nameEn}</p>}
+                      <p className="mt-0.5 text-[11px] text-slate-500">
+                        <span className="font-mono">{r.sku}</span>
+                        {categoryLabel ? ` · ${categoryLabel}` : ''}
+                      </p>
+                    </div>
+                    {priceVal !== null && priceVal !== undefined ? (
+                      <span
+                        className={`shrink-0 rounded-lg border px-2.5 py-1 text-sm font-bold tabular-nums ${
+                          isElectrician
+                            ? 'border-indigo-200 bg-indigo-50 text-indigo-900'
+                            : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                        }`}
+                      >
+                        {currency}
+                        {priceVal}
+                      </span>
+                    ) : (
+                      <span className="text-xs text-slate-400">{t('priceUnavailable')}</span>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-medium text-slate-700">
+                      {r.size || '-'} {unitLabel ? `(${unitLabel})` : ''}
+                    </span>
+                    {showActionsCol && (
+                      <div className="flex items-center gap-1.5">
+                        {(canEditPrice || canEditProduct) && (
+                          <button
+                            type="button"
+                            onClick={() => openEditRow(r)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 font-semibold text-teal-800"
+                          >
+                            <Edit2 className="h-3 w-3" />
+                            <span>{t('edit')}</span>
+                          </button>
+                        )}
+                        {canDeleteProduct && (
+                          <button
+                            type="button"
+                            onClick={() => setDeleteModal(r)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 font-semibold text-rose-700"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                            <span>{t('delete')}</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
       </div>
+
+      {/* Quick Edit Modal */}
+      {editModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl space-y-4">
+            <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-base font-semibold text-slate-900">
+                  {lang === 'ta' ? 'விலை / விவரம் திருத்தவும்' : 'Edit Price & Product'}
+                </h3>
+                <p className="mt-0.5 text-xs text-slate-600">
+                  {editModal.row.nameTa}
+                  {editModal.row.nameEn ? ` (${editModal.row.nameEn})` : ''} ·{' '}
+                  <span className="font-mono">{editModal.row.sku}</span>
+                  {editModal.row.size && editModal.row.size !== '-' ? ` · ${editModal.row.size}` : ''}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditModal(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {canEditPrice && (
+              <form onSubmit={handleSaveRowPrice} className="space-y-3">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    {isElectrician ? t('electricianPrice') : t('customerPrice')} ({currency})
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={editModal.priceValue}
+                    onChange={(e) => setEditModal({ ...editModal, priceValue: e.target.value })}
+                    placeholder={lang === 'ta' ? 'காலியாக விட்டால் விலை இல்லை' : 'Leave blank if unavailable'}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    {lang === 'ta' ? 'காரணம் (விருப்பம்)' : 'Reason (optional)'}
+                  </label>
+                  <input
+                    type="text"
+                    value={editModal.reason}
+                    onChange={(e) => setEditModal({ ...editModal, reason: e.target.value })}
+                    placeholder={lang === 'ta' ? 'விலை மாற்றத்திற்கான குறிப்பு' : 'Note for price history'}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                  {canEditProduct ? (
+                    <Link
+                      to={`/products/${editModal.row.productId}/edit`}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 hover:underline"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      <span>{lang === 'ta' ? 'முழு பொருளையும் திருத்து' : 'Edit Full Product'}</span>
+                    </Link>
+                  ) : (
+                    <span />
+                  )}
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditModal(null)}
+                      className="rounded-lg border border-slate-300 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      {t('cancel')}
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={savingEdit}
+                      className={`rounded-lg px-4 py-2 text-xs font-semibold text-white disabled:opacity-50 ${
+                        isElectrician
+                          ? 'bg-teal-700 hover:bg-teal-800'
+                          : 'bg-emerald-700 hover:bg-emerald-800'
+                      }`}
+                    >
+                      {savingEdit ? t('loading') : t('save')}
+                    </button>
+                  </div>
+                </div>
+              </form>
+            )}
+
+            {!canEditPrice && canEditProduct && (
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditModal(null)}
+                  className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700"
+                >
+                  {t('cancel')}
+                </button>
+                <Link
+                  to={`/products/${editModal.row.productId}/edit`}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  <span>{lang === 'ta' ? 'முழு பொருளையும் திருத்து' : 'Edit Full Product'}</span>
+                </Link>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {deleteModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl space-y-4">
+            <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-base font-semibold text-rose-800">
+                  {lang === 'ta' ? 'நீக்குவதை உறுதிப்படுத்தவும்' : 'Confirm Delete'}
+                </h3>
+                <p className="mt-0.5 text-xs text-slate-600">
+                  {deleteModal.nameTa}
+                  {deleteModal.nameEn ? ` (${deleteModal.nameEn})` : ''} ·{' '}
+                  <span className="font-mono">{deleteModal.sku}</span>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDeleteModal(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-600">
+              {deleteModal.variationId
+                ? lang === 'ta'
+                  ? `இந்த அளவு (${deleteModal.size}) மாறுபாட்டை மட்டும் நீக்க வேண்டுமா அல்லது முழு பொருளையும் நீக்க வேண்டுமா?`
+                  : `Delete only this variation (${deleteModal.size}) or delete the entire product?`
+                : lang === 'ta'
+                ? 'இந்த பொருளை நிரந்தரமாக நீக்க வேண்டுமா?'
+                : 'Are you sure you want to delete this product permanently?'}
+            </p>
+
+            <div className="flex flex-wrap justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setDeleteModal(null)}
+                className="rounded-lg border border-slate-300 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                {t('cancel')}
+              </button>
+              {deleteModal.variationId && (
+                <button
+                  type="button"
+                  disabled={deleting}
+                  onClick={() => void handleConfirmDelete('variation')}
+                  className="rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-800 hover:bg-rose-100 disabled:opacity-50"
+                >
+                  {deleting
+                    ? t('loading')
+                    : lang === 'ta'
+                    ? 'இந்த மாறுபாட்டை மட்டும் நீக்கு'
+                    : 'Delete Variation Only'}
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => void handleConfirmDelete('product')}
+                className="rounded-lg bg-rose-700 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-800 disabled:opacity-50"
+              >
+                {deleting
+                  ? t('loading')
+                  : lang === 'ta'
+                  ? 'முழு பொருளையும் நீக்கு'
+                  : 'Delete Product'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

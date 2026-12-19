@@ -26,8 +26,8 @@ export interface IShopSetting extends Document {
 const ShopSettingSchema = new Schema<IShopSetting>(
   {
     key: { type: String, required: true, unique: true, default: 'default' },
-    shopNameTa: { type: String, trim: true, default: 'மின்சாரம் & குழாய் பொருட்கள் கடை' },
-    shopNameEn: { type: String, trim: true, default: 'Electrical & Plumbing Shop' },
+    shopNameTa: { type: String, trim: true, default: 'REK Shop' },
+    shopNameEn: { type: String, trim: true, default: 'REK Shop' },
     logoUrl: { type: String, trim: true, default: '' },
     logoPublicId: { type: String, trim: true, default: '' },
     logoStorageProvider: { type: String, enum: ['cloudinary', 'local'], default: 'local' },

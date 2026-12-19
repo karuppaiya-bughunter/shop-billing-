@@ -31,10 +31,16 @@ export function createApp() {
   );
 
   const allowedOrigins = env.CLIENT_URL.split(',').map((o) => o.trim());
+  const isDevLocalOrigin = (origin: string) =>
+    env.NODE_ENV === 'development' &&
+    /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?$/i.test(
+      origin
+    );
+
   app.use(
     cors({
       origin: (origin, callback) => {
-        if (!origin || allowedOrigins.includes(origin)) {
+        if (!origin || allowedOrigins.includes(origin) || isDevLocalOrigin(origin)) {
           callback(null, true);
           return;
         }

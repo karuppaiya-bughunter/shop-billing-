@@ -6,6 +6,7 @@ import {
   adjustStockService,
   createProductService,
   deleteProductSafelyService,
+  deleteProductVariationSafelyService,
   getIsolatedPriceListService,
   listProductsWithDetails,
   serializeProductDetails,
@@ -103,6 +104,22 @@ export async function deleteProduct(
 ): Promise<void> {
   try {
     const result = await deleteProductSafelyService(String(req.params.id));
+    res.json({ success: true, ...result });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function deleteProductVariation(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const result = await deleteProductVariationSafelyService(
+      String(req.params.id),
+      String(req.params.variationId)
+    );
     res.json({ success: true, ...result });
   } catch (err) {
     next(err);

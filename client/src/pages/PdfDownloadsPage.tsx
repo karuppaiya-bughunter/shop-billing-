@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Download, FileText } from 'lucide-react';
+import { Download, FileText, FileUp } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { apiClient, getApiErrorMessage } from '../api/client';
 import { PERMISSIONS } from '../constants/permissions';
 import { useAuth } from '../context/AuthContext';
@@ -52,9 +53,22 @@ export function PdfDownloadsPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <div className="flex items-center gap-2">
-        <FileText className="h-6 w-6 text-blue-700" />
-        <h1 className="text-xl font-bold text-slate-900">{t('pdfDownloads')}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <FileText className="h-6 w-6 text-blue-700" />
+          <h1 className="text-xl font-bold text-slate-900">{t('pdfDownloads')}</h1>
+        </div>
+        {(hasPermission(PERMISSIONS.EXCEL_IMPORT) ||
+          hasPermission(PERMISSIONS.PRICE_EDIT_ELECTRICIAN) ||
+          hasPermission(PERMISSIONS.PRICE_EDIT_CUSTOMER)) && (
+          <Link
+            to="/excel?tab=price-list"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <FileUp className="h-4 w-4 text-blue-700" />
+            <span>{lang === 'ta' ? 'PDF / Excel பதிவேற்றி விலை மாற்றுக' : 'Upload PDF / Excel to Update Prices'}</span>
+          </Link>
+        )}
       </div>
 
       {error && (

@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Edit2, Plus, Ruler, Trash2 } from 'lucide-react';
 import { apiClient, getApiErrorMessage } from '../api/client';
+import { ToastBanner } from '../components/common/ToastBanner';
+import { VoiceInputButton } from '../components/common/VoiceInputButton';
 import { useLanguage } from '../context/LanguageContext';
 import { Unit } from '../types';
 
@@ -100,11 +102,7 @@ export function UnitsPage() {
           {error}
         </div>
       )}
-      {success && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">
-          {success}
-        </div>
-      )}
+      <ToastBanner message={success} onClose={() => setSuccess('')} />
 
       <form
         onSubmit={handleSubmit}
@@ -112,28 +110,50 @@ export function UnitsPage() {
       >
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-700">
-              {lang === 'ta' ? 'தமிழ் அலகு பெயர் *' : 'Tamil Unit Name *'}
-            </label>
-            <input
-              type="text"
-              value={nameTa}
-              onChange={(e) => setNameTa(e.target.value)}
-              placeholder="எ.கா. மீட்டர்"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-            />
+            <div className="mb-1 flex items-center justify-between">
+              <label className="text-xs font-medium text-slate-700">
+                {lang === 'ta' ? 'தமிழ் அலகு பெயர் *' : 'Tamil Unit Name *'}
+              </label>
+              <span className="text-[10px] font-semibold text-blue-700">En→த</span>
+            </div>
+            <div className="relative">
+              <input
+                type="text"
+                data-tamil-input="true"
+                value={nameTa}
+                onChange={(e) => setNameTa(e.target.value)}
+                placeholder="எ.கா. மீட்டர்"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 pr-20 text-sm"
+              />
+              <div className="absolute right-2 top-1.5">
+                <VoiceInputButton
+                  defaultVoiceLang="ta-IN"
+                  onResult={(spoken) => setNameTa(spoken)}
+                  size="sm"
+                />
+              </div>
+            </div>
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-700">
               {lang === 'ta' ? 'ஆங்கில அலகு பெயர் *' : 'English Unit Name *'}
             </label>
-            <input
-              type="text"
-              value={nameEn}
-              onChange={(e) => setNameEn(e.target.value)}
-              placeholder="e.g. Meter"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-            />
+            <div className="relative">
+              <input
+                type="text"
+                value={nameEn}
+                onChange={(e) => setNameEn(e.target.value)}
+                placeholder="e.g. Meter"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 pr-20 text-sm"
+              />
+              <div className="absolute right-2 top-1.5">
+                <VoiceInputButton
+                  defaultVoiceLang="en-IN"
+                  onResult={(spoken) => setNameEn(spoken)}
+                  size="sm"
+                />
+              </div>
+            </div>
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-700">

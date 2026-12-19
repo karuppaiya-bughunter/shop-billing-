@@ -48,7 +48,7 @@ describe('Electrical & Plumbing Digital Price Catalogue - Backend Integration & 
     await disconnectDatabase();
   });
 
-  it('blocks all unauthenticated requests to protected catalogue, price, export, and admin APIs', async () => {
+  it('allows direct access to catalogue, price, export, and dashboard APIs without login', async () => {
     const endpoints = [
       ['get', '/api/products'],
       ['get', '/api/products/price-list/electrician'],
@@ -56,14 +56,25 @@ describe('Electrical & Plumbing Digital Price Catalogue - Backend Integration & 
       ['get', '/api/master/categories'],
       ['get', '/api/exports/pdf/electrician'],
       ['get', '/api/exports/excel/export/all_products'],
-      ['get', '/api/staff'],
       ['get', '/api/settings'],
+      ['get', '/api/auth/me'],
     ] as const;
 
     for (const [method, url] of endpoints) {
       const res = await request(app)[method](url);
-      expect(res.status).toBe(401);
+      expect(res.status).toBe(200);
     }
+
+    // Verify no-login role switch via X-Active-Role header applies Staff permissions properly
+    const staffMe = await request(app).get('/api/auth/me').set('X-Active-Role', 'staff');
+    expect(staffMe.status).toBe(200);
+    expect(staffMe.body.user.role).toBe('staff');
+
+    const staffBlockedSettings = await request(app)
+      .patch('/api/settings')
+      .set('X-Active-Role', 'staff')
+      .send({ shopNameEn: 'Blocked' });
+    expect(staffBlockedSettings.status).toBe(403);
   });
 
   it('enforces RBAC: prevents staff from accessing admin-only endpoints', async () => {
@@ -368,6 +379,92 @@ describe('Electrical & Plumbing Digital Price Catalogue - Backend Integration & 
       .send({ rows: validRows, createMissingMasterData: false, allowOverwriteExisting: false });
     expect(commitRes.status).toBe(200);
     expect(commitRes.body.result.succeededCount).toBe(1);
+  });
+
+  it('updates price lists from flexible Excel and PDF uploads (matching by name/SKU and adding new items cleanly)', async () => {
+    // 1. Upload simple 2-column Excel (Product Name + Price) -> update Electrician Price ONLY
+    const priceWb = new ExcelJS.Workbook();
+    const sheet = priceWb.addWorksheet('Rates');
+    sheet.addRow(['Product Name', 'Price']);
+    sheet.addRow(['PVC Pipe', '225.00']);
+    sheet.addRow(['எல்.இ.டி பல்ப் / LED Bulb', '95.00']);
+    const simpleXlsx = Buffer.from(await priceWb.xlsx.writeBuffer());
+
+    const xlPreview = await request(app)
+      .post('/api/exports/price-list/import/preview')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .field('priceTargetMode', 'electrician')
+      .attach('file', simpleXlsx, 'dealer-rates.xlsx');
+
+    expect(xlPreview.status).toBe(200);
+    expect(xlPreview.body.preview.totalRows).toBe(2);
+    expect(xlPreview.body.preview.matchedCount).toBe(1);
+    expect(xlPreview.body.preview.unmatchedCount).toBe(1);
+
+    const xlCommit = await request(app)
+      .post('/api/exports/price-list/import/commit')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        fileType: 'xlsx',
+        rows: xlPreview.body.preview.rows,
+        priceTargetMode: 'electrician',
+        createUnmatchedAsNew: true,
+        defaultCategoryId: category2Id,
+        defaultUnitId: unitId,
+      });
+
+    expect(xlCommit.status).toBe(200);
+    expect(xlCommit.body.result.updatedCount).toBe(1);
+    expect(xlCommit.body.result.createdCount).toBe(1);
+
+    const pvcAfterExcel = await Product.findOne({ sku: 'PVC-100' }).lean();
+    expect(pvcAfterExcel?.baseElectricianPrice?.toString()).toBe('225.00');
+    expect(pvcAfterExcel?.baseCustomerPrice?.toString()).toBe('260.00'); // untouched!
+
+    // 2. Download internal Customer PDF, modify prices, and verify PDF price list upload updates Customer Price ONLY
+    const pdfExportRes = await request(app)
+      .get('/api/exports/pdf/customer')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(pdfExportRes.status).toBe(200);
+    expect(pdfExportRes.headers['content-type']).toContain('application/pdf');
+
+    // Generate a clean custom PDF document with Tamil + English product name and updated customer price
+    const PDFDocument = (await import('pdfkit')).default;
+    const pdfBuf: Buffer = await new Promise((resolve) => {
+      const doc = new PDFDocument();
+      const parts: Buffer[] = [];
+      doc.on('data', (d: Buffer) => parts.push(d));
+      doc.on('end', () => resolve(Buffer.concat(parts)));
+      doc.font('Helvetica').text('PVC-100   PVC Pipe   285.00');
+      doc.end();
+    });
+
+    const pdfPreview = await request(app)
+      .post('/api/exports/price-list/import/preview')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .field('priceTargetMode', 'customer')
+      .attach('file', pdfBuf, 'updated-customer.pdf');
+
+    expect(pdfPreview.status).toBe(200);
+    expect(pdfPreview.body.preview.fileType).toBe('pdf');
+    expect(pdfPreview.body.preview.matchedCount).toBe(1);
+
+    const pdfCommit = await request(app)
+      .post('/api/exports/price-list/import/commit')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        fileType: 'pdf',
+        rows: pdfPreview.body.preview.rows,
+        priceTargetMode: 'customer',
+        createUnmatchedAsNew: false,
+      });
+
+    expect(pdfCommit.status).toBe(200);
+    expect(pdfCommit.body.result.updatedCount).toBe(1);
+
+    const pvcAfterPdf = await Product.findOne({ sku: 'PVC-100' }).lean();
+    expect(pvcAfterPdf?.baseElectricianPrice?.toString()).toBe('225.00'); // untouched!
+    expect(pvcAfterPdf?.baseCustomerPrice?.toString()).toBe('285.00');
   });
 
   it('preserves existing records during non-destructive seed re-runs and supports MONGODB_URI switching', async () => {

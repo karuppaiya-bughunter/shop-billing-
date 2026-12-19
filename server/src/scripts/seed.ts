@@ -44,8 +44,8 @@ export async function ensureInitialSetup(): Promise<void> {
   if (!existingSettings) {
     await ShopSetting.create({
       key: 'default',
-      shopNameTa: 'மின்சாரம் & குழாய் பொருட்கள் கடை',
-      shopNameEn: 'Electrical & Plumbing Shop',
+      shopNameTa: 'REK Shop',
+      shopNameEn: 'REK Shop',
       currencySymbol: '₹',
       defaultLanguage: 'ta',
       theme: 'light',

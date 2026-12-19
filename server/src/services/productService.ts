@@ -819,6 +819,39 @@ export async function deleteProductSafelyService(productId: string) {
   return { deletedId: productId };
 }
 
+export async function deleteProductVariationSafelyService(
+  productId: string,
+  variationId: string
+) {
+  const product = await Product.findById(productId);
+  if (!product) throw new NotFoundError('Product not found');
+
+  const variation = await ProductVariation.findOne({
+    _id: variationId,
+    productId: product._id,
+  });
+  if (!variation) throw new NotFoundError('Product variation not found');
+
+  await ProductVariation.deleteOne({ _id: variation._id });
+
+  const remaining = await ProductVariation.countDocuments({ productId: product._id });
+  if (remaining === 0) {
+    await deleteProductSafelyService(productId);
+    return {
+      deletedProductId: productId,
+      deletedVariationId: variationId,
+      productDeleted: true,
+    };
+  }
+
+  await syncProductSearchIndex(product._id as mongoose.Types.ObjectId);
+  return {
+    deletedProductId: productId,
+    deletedVariationId: variationId,
+    productDeleted: false,
+  };
+}
+
 export interface PriceListRow {
   productId: string;
   variationId: string | null;

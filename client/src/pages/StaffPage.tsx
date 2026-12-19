@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Edit2, Plus, Trash2, Users } from 'lucide-react';
 import { apiClient, getApiErrorMessage } from '../api/client';
+import { ToastBanner } from '../components/common/ToastBanner';
 import { Permission, STAFF_ASSIGNABLE_PERMISSIONS } from '../constants/permissions';
 import { useLanguage } from '../context/LanguageContext';
 import { StaffAccount } from '../types';
@@ -108,11 +109,7 @@ export function StaffPage() {
           {error}
         </div>
       )}
-      {success && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">
-          {success}
-        </div>
-      )}
+      <ToastBanner message={success} onClose={() => setSuccess('')} />
 
       <form
         onSubmit={handleSubmit}

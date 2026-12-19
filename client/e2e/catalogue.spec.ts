@@ -1,22 +1,21 @@
 import { expect, test } from '@playwright/test';
 
 test.describe('Internal Digital Price Catalogue E2E', () => {
-  test('full shop workflow: auth guard, login, Tamil keyboard, dynamic category/unit, product variations, independent pricing, Tamil/Tanglish search, and mobile layout', async ({
+  test('full shop workflow: direct home navigation (no login), Tamil keyboard, dynamic category/unit, product variations, independent pricing, Tamil/Tanglish search, and mobile layout', async ({
     page,
   }) => {
-    // 1. Unauthenticated redirect to /login
-    await page.goto('/catalogue');
-    await expect(page).toHaveURL(/\/login/);
-
-    // 2. Login as seeded admin
-    await page.getByPlaceholder('staff@shop.local').fill('admin@shop.local');
-    await page.getByPlaceholder('••••••••').fill('Admin@12345');
-    await page.getByRole('button', { name: /உள்நுழைக|Sign In/i }).click();
+    // 1. Direct navigation to /dashboard from / and /login (login removed)
+    await page.goto('/');
     await expect(page).toHaveURL(/\/dashboard/);
 
-    // 3. Switch to English UI & verify dashboard
+    await page.goto('/login');
+    await expect(page).toHaveURL(/\/dashboard/);
+
+    // 2. Switch to English UI & verify dashboard (REK Shop + no stock cards)
     await page.getByRole('button', { name: 'EN', exact: true }).click();
+    await expect(page.getByText('REK Shop').first()).toBeVisible();
     await expect(page.getByText('Total Products')).toBeVisible();
+    await expect(page.getByText('Low Stock')).toHaveCount(0);
 
     // 4. Open & close Tamil Virtual Keyboard
     await page.getByRole('button', { name: /Show Tamil Keyboard/i }).click();
@@ -62,7 +61,6 @@ test.describe('Internal Digital Price Catalogue E2E', () => {
     await page.getByPlaceholder('SKU-VAR').fill(`CW-${uniqueSuffix}-15`);
     await page.locator('input[name="variations.0.electricianPrice"]').fill('1200');
     await page.locator('input[name="variations.0.customerPrice"]').fill('1450');
-    await page.locator('input[name="variations.0.stock"]').fill('25');
 
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page).toHaveURL(/\/products\/[a-f0-9]+$/);
@@ -92,5 +90,33 @@ test.describe('Internal Digital Price Catalogue E2E', () => {
       () => document.documentElement.scrollWidth > window.innerWidth
     );
     expect(hasOverflow).toBe(false);
+  });
+
+  test('Profile Settings and Admin/Staff Role Switch without login', async ({ page }) => {
+    await page.goto('/profile');
+    await page.getByRole('button', { name: 'EN', exact: true }).click();
+
+    await expect(page.getByRole('heading', { level: 1, name: /Profile Settings/i })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Shop Settings/i })).toBeVisible();
+
+    // Switch to Normal Staff -> automatically navigates to /staff-price-list showing ONLY product price list
+    await page.getByRole('button', { name: /Normal Staff/i }).click();
+    await expect(page).toHaveURL(/\/staff-price-list/);
+    await expect(page.getByRole('heading', { level: 1, name: /Product Price List/i })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Shop Settings/i })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /Categories/i })).toHaveCount(0);
+    await expect(page.getByText('FR PVC Copper Wire').first()).toBeVisible();
+
+    // Direct admin URL in Staff mode redirects back to /staff-price-list
+    await page.goto('/settings');
+    await expect(page).toHaveURL(/\/staff-price-list/);
+
+    // Switch back to Admin from the sidebar switch below Profile Settings
+    await page
+      .getByTestId('sidebar-role-switch')
+      .getByRole('button', { name: 'Admin', exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/dashboard/);
+    await expect(page.getByRole('link', { name: /Shop Settings/i })).toBeVisible();
   });
 });

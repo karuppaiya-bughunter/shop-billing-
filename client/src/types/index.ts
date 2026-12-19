@@ -10,6 +10,7 @@ export interface User {
   role: 'admin' | 'staff';
   permissions: Permission[];
   preferredLanguage: Language;
+  updatedAt?: string;
 }
 
 export interface StaffAccount {
@@ -55,6 +56,14 @@ export interface Category {
   isActive: boolean;
   productCount?: number;
   subcategoryCount?: number;
+  sampleProductImages?: string[];
+  sampleProducts?: Array<{
+    _id: string;
+    nameTa: string;
+    nameEn: string;
+    sku: string;
+    imageUrl: string;
+  }>;
 }
 
 export interface Subcategory {
@@ -176,7 +185,7 @@ export interface PriceHistoryItem {
   newCustomerPrice?: string | null;
   priceTypeChanged: 'electrician' | 'customer' | 'both' | 'initial';
   changedBy: { _id: string; name: string; email: string; role: string } | null;
-  source: 'manual' | 'excel_import';
+  source: 'manual' | 'excel_import' | 'pdf_import';
   reason?: string;
   createdAt: string;
 }
@@ -258,4 +267,55 @@ export interface ExcelPreviewResult {
   missingBrands: string[];
   missingUnits: string[];
   existingSkuMatches: string[];
+}
+
+export type PriceTargetMode = 'auto' | 'electrician' | 'customer' | 'both';
+export type PriceListFileType = 'xlsx' | 'csv' | 'pdf';
+
+export interface PriceListTargetCandidate {
+  key: string;
+  productId: string;
+  variationId: string | null;
+  sku: string;
+  nameTa: string;
+  nameEn: string;
+  size: string;
+  unitLabel: string;
+  currentElectricianPrice: string | null;
+  currentCustomerPrice: string | null;
+}
+
+export interface ParsedPriceListRow {
+  rowNumber: number;
+  rawLine: string;
+  sku: string;
+  nameTa: string;
+  nameEn: string;
+  displayName: string;
+  size: string;
+  unitName: string;
+  categoryName: string;
+  electricianPrice: string | null;
+  customerPrice: string | null;
+  genericPrice: string | null;
+  matchType: 'sku' | 'name_exact' | 'name_fuzzy' | 'unmatched';
+  matchedProductId: string | null;
+  matchedVariationId: string | null;
+  matchedSku: string;
+  matchedLabel: string;
+  currentElectricianPrice: string | null;
+  currentCustomerPrice: string | null;
+  action: 'update' | 'create_new' | 'skip';
+  errors: string[];
+}
+
+export interface PriceListImportPreview {
+  fileType: PriceListFileType;
+  detectedGenericPriceColumn: boolean;
+  totalRows: number;
+  matchedCount: number;
+  unmatchedCount: number;
+  invalidCount: number;
+  rows: ParsedPriceListRow[];
+  targetCandidates: PriceListTargetCandidate[];
 }

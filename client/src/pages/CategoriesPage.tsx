@@ -1,6 +1,20 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ArrowDown, ArrowUp, Edit2, FolderTree, Image as ImageIcon, Plus, Trash2 } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Edit2,
+  ExternalLink,
+  FolderTree,
+  Image as ImageIcon,
+  Package,
+  Plus,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { apiClient, getApiErrorMessage } from '../api/client';
+import { ToastBanner } from '../components/common/ToastBanner';
+import { VoiceInputButton } from '../components/common/VoiceInputButton';
 import { useLanguage } from '../context/LanguageContext';
 import { Category } from '../types';
 
@@ -21,6 +35,7 @@ export function CategoriesPage() {
 
   const [deleteTarget, setDeleteTarget] = useState<Category | null>(null);
   const [reassignToId, setReassignToId] = useState('');
+  const [previewCategory, setPreviewCategory] = useState<Category | null>(null);
 
   const loadCategories = useCallback(async () => {
     try {
@@ -154,11 +169,7 @@ export function CategoriesPage() {
           {error}
         </div>
       )}
-      {success && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">
-          {success}
-        </div>
-      )}
+      <ToastBanner message={success} onClose={() => setSuccess('')} />
 
       {/* Add / Edit Form */}
       <form
@@ -176,28 +187,50 @@ export function CategoriesPage() {
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-700">
-              {lang === 'ta' ? 'தமிழ் பெயர் *' : 'Tamil Name *'}
-            </label>
-            <input
-              type="text"
-              value={nameTa}
-              onChange={(e) => setNameTa(e.target.value)}
-              placeholder="எ.கா. மின்சார பொருட்கள்"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
-            />
+            <div className="mb-1 flex items-center justify-between">
+              <label className="text-xs font-medium text-slate-700">
+                {lang === 'ta' ? 'தமிழ் பெயர் *' : 'Tamil Name *'}
+              </label>
+              <span className="text-[10px] font-semibold text-blue-700">En→த</span>
+            </div>
+            <div className="relative">
+              <input
+                type="text"
+                data-tamil-input="true"
+                value={nameTa}
+                onChange={(e) => setNameTa(e.target.value)}
+                placeholder="எ.கா. மின்சார பொருட்கள்"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 pr-20 text-sm focus:border-blue-600 focus:outline-none"
+              />
+              <div className="absolute right-2 top-1.5">
+                <VoiceInputButton
+                  defaultVoiceLang="ta-IN"
+                  onResult={(spoken) => setNameTa(spoken)}
+                  size="sm"
+                />
+              </div>
+            </div>
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-700">
               {lang === 'ta' ? 'ஆங்கில பெயர்' : 'English Name'}
             </label>
-            <input
-              type="text"
-              value={nameEn}
-              onChange={(e) => setNameEn(e.target.value)}
-              placeholder="e.g. Electrical"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
-            />
+            <div className="relative">
+              <input
+                type="text"
+                value={nameEn}
+                onChange={(e) => setNameEn(e.target.value)}
+                placeholder="e.g. Electrical"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 pr-20 text-sm focus:border-blue-600 focus:outline-none"
+              />
+              <div className="absolute right-2 top-1.5">
+                <VoiceInputButton
+                  defaultVoiceLang="en-IN"
+                  onResult={(spoken) => setNameEn(spoken)}
+                  size="sm"
+                />
+              </div>
+            </div>
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-700">
@@ -205,6 +238,7 @@ export function CategoriesPage() {
             </label>
             <input
               type="text"
+              data-tamil-input="true"
               value={descriptionTa}
               onChange={(e) => setDescriptionTa(e.target.value)}
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
@@ -307,14 +341,14 @@ export function CategoriesPage() {
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-3">
-                      {cat.imageUrl ? (
+                      {cat.imageUrl || cat.sampleProductImages?.[0] ? (
                         <img
-                          src={cat.imageUrl}
+                          src={cat.imageUrl || cat.sampleProductImages?.[0]}
                           alt={cat.nameTa}
-                          className="h-10 w-10 rounded object-cover border border-slate-200"
+                          className="h-11 w-11 rounded-lg object-cover border border-slate-200 bg-white"
                         />
                       ) : (
-                        <div className="flex h-10 w-10 items-center justify-center rounded bg-slate-100 text-slate-400">
+                        <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-slate-100 text-slate-400">
                           <ImageIcon className="h-4 w-4" />
                         </div>
                       )}
@@ -325,7 +359,41 @@ export function CategoriesPage() {
                     </div>
                   </td>
                   <td className="px-4 py-3 text-xs text-slate-600">
-                    {cat.productCount || 0} products / {cat.subcategoryCount || 0} subcategories
+                    <div className="space-y-1.5">
+                      <div>
+                        {cat.productCount || 0} products / {cat.subcategoryCount || 0} subcategories
+                      </div>
+                      {cat.sampleProducts && cat.sampleProducts.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setPreviewCategory(cat)}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 hover:border-teal-300 hover:bg-teal-50/60 transition-colors"
+                          title={lang === 'ta' ? 'இந்த வகையின் பொருட்களைப் பார்க்க' : 'View products in this category'}
+                        >
+                          <div className="flex -space-x-1.5">
+                            {cat.sampleProducts.slice(0, 4).map((sp) => (
+                              <span
+                                key={sp._id}
+                                className="inline-flex h-6 w-6 items-center justify-center overflow-hidden rounded-full border border-white bg-white shadow-2xs"
+                              >
+                                {sp.imageUrl ? (
+                                  <img
+                                    src={sp.imageUrl}
+                                    alt={sp.nameTa}
+                                    className="h-full w-full object-cover"
+                                  />
+                                ) : (
+                                  <Package className="h-3 w-3 text-slate-300" />
+                                )}
+                              </span>
+                            ))}
+                          </div>
+                          <span className="text-[11px] font-semibold text-teal-700">
+                            {lang === 'ta' ? 'படங்கள் பார்' : 'View photos'}
+                          </span>
+                        </button>
+                      )}
+                    </div>
                   </td>
                   <td className="px-4 py-3">
                     <span
@@ -430,6 +498,75 @@ export function CategoriesPage() {
               >
                 {t('delete')}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Category Products & Photos Modal */}
+      {previewCategory && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          onClick={() => setPreviewCategory(null)}
+        >
+          <div
+            className="w-full max-w-2xl rounded-2xl bg-white p-5 shadow-xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-base font-semibold text-slate-900">
+                  {previewCategory.nameTa}
+                  {previewCategory.nameEn ? ` (${previewCategory.nameEn})` : ''}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {previewCategory.productCount || 0}{' '}
+                  {lang === 'ta' ? 'பொருட்கள் மற்றும் படங்கள்' : 'products with photos'}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Link
+                  to={`/catalogue?categoryId=${previewCategory._id}`}
+                  className="inline-flex items-center gap-1 rounded-lg bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  <span>{lang === 'ta' ? 'அனைத்தையும் பார்' : 'Open in Catalogue'}</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setPreviewCategory(null)}
+                  className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[60vh] overflow-y-auto">
+              {(previewCategory.sampleProducts || []).map((sp) => (
+                <Link
+                  key={sp._id}
+                  to={`/products/${sp._id}`}
+                  className="group rounded-xl border border-slate-200 bg-slate-50/50 overflow-hidden hover:border-teal-400 transition-colors"
+                >
+                  <div className="h-28 w-full bg-white flex items-center justify-center overflow-hidden border-b border-slate-100">
+                    {sp.imageUrl ? (
+                      <img
+                        src={sp.imageUrl}
+                        alt={sp.nameTa}
+                        className="h-full w-full object-contain p-2 group-hover:scale-105 transition-transform"
+                      />
+                    ) : (
+                      <Package className="h-8 w-8 text-slate-300" />
+                    )}
+                  </div>
+                  <div className="p-2.5">
+                    <p className="text-xs font-semibold text-slate-800 truncate">{sp.nameTa}</p>
+                    {sp.nameEn && <p className="text-[11px] text-slate-500 truncate">{sp.nameEn}</p>}
+                    <p className="mt-0.5 font-mono text-[10px] text-slate-400">{sp.sku}</p>
+                  </div>
+                </Link>
+              ))}
             </div>
           </div>
         </div>

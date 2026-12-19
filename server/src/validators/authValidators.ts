@@ -7,8 +7,9 @@ export const loginSchema = z.object({
 
 export const updatePreferencesSchema = z.object({
   preferredLanguage: z.enum(['ta', 'en']),
-  name: z.string().trim().min(2).max(100).optional(),
+  name: z.string().trim().min(2, 'Display name must be at least 2 characters').max(100).optional(),
   phone: z.string().trim().max(30).optional(),
+  email: z.string().trim().email('Valid email address is required').toLowerCase().optional(),
 });
 
 export const changePasswordSchema = z.object({

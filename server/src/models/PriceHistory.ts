@@ -10,7 +10,7 @@ export interface IPriceHistory extends Document {
   newCustomerPrice: mongoose.Types.Decimal128 | null;
   priceTypeChanged: 'electrician' | 'customer' | 'both' | 'initial';
   changedBy: mongoose.Types.ObjectId;
-  source: 'manual' | 'excel_import';
+  source: 'manual' | 'excel_import' | 'pdf_import';
   reason?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -32,7 +32,7 @@ const PriceHistorySchema = new Schema<IPriceHistory>(
       index: true,
     },
     changedBy: { type: Schema.Types.ObjectId, ref: 'AdminUser', required: true, index: true },
-    source: { type: String, enum: ['manual', 'excel_import'], default: 'manual' },
+    source: { type: String, enum: ['manual', 'excel_import', 'pdf_import'], default: 'manual' },
     reason: { type: String, trim: true, default: '' },
   },
   { timestamps: true }

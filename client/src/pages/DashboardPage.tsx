@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  AlertTriangle,
   FolderTree,
   Keyboard,
   Layers,
@@ -12,6 +11,7 @@ import {
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { apiClient, getApiErrorMessage } from '../api/client';
+import { VoiceInputButton } from '../components/common/VoiceInputButton';
 import { PERMISSIONS } from '../constants/permissions';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -27,8 +27,8 @@ interface Suggestion {
 }
 
 export function DashboardPage() {
-  const { hasPermission, shopSettings } = useAuth();
-  const { lang, t, localizedName } = useLanguage();
+  const { hasPermission } = useAuth();
+  const { lang, t } = useLanguage();
   const { openKeyboard } = useTamilKeyboard();
   const navigate = useNavigate();
 
@@ -80,16 +80,14 @@ export function DashboardPage() {
     navigate(`/catalogue?q=${encodeURIComponent(searchQuery.trim())}`);
   };
 
-  const currency = shopSettings?.currencySymbol || '₹';
-
   return (
     <div className="space-y-6">
       {/* Prominent Multilingual Search Bar */}
-      <div className="rounded-2xl border border-blue-200 bg-gradient-to-r from-blue-700 to-indigo-800 p-5 sm:p-6 text-white shadow-md">
+      <div className="rounded-2xl border border-teal-200/70 bg-gradient-to-r from-teal-700 via-teal-600 to-emerald-600 p-5 sm:p-6 text-white shadow-lg">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
           <div>
-            <h1 className="text-lg sm:text-xl font-bold">{t('dashboard')}</h1>
-            <p className="text-xs sm:text-sm text-blue-100">
+            <h1 className="text-lg sm:text-xl font-semibold text-white">{t('dashboard')}</h1>
+            <p className="text-xs sm:text-sm text-teal-50 font-medium">
               {lang === 'ta'
                 ? 'தமிழ், Tanglish, English, SKU அல்லது அளவு மூலம் பொருட்களைத் தேடுங்கள்'
                 : 'Search products by Tamil, Tanglish, English, SKU, or size'}
@@ -98,7 +96,7 @@ export function DashboardPage() {
           {hasPermission(PERMISSIONS.PRODUCT_CREATE) && (
             <Link
               to="/products/new"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-xs sm:text-sm font-semibold text-blue-800 hover:bg-blue-50"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white/95 px-3.5 py-2 text-xs sm:text-sm font-semibold text-teal-800 shadow-xs hover:bg-white"
             >
               <PlusCircle className="h-4 w-4" />
               <span>{t('addProduct')}</span>
@@ -116,23 +114,31 @@ export function DashboardPage() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t('searchPlaceholder')}
                 aria-label={t('searchPlaceholder')}
-                className="w-full rounded-xl border-0 bg-white py-2.5 pl-11 pr-11 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-300"
+                className="w-full rounded-xl border-0 bg-white py-2.5 pl-11 pr-28 text-sm font-medium text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-300"
               />
-              <button
-                type="button"
-                onClick={(e) => {
-                  const input = e.currentTarget.parentElement?.querySelector('input');
-                  openKeyboard(input);
-                }}
-                title={t('tamilKeyboard')}
-                className="absolute right-2.5 top-2 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-blue-700"
-              >
-                <Keyboard className="h-4 w-4" />
-              </button>
+              <div className="absolute right-2 top-1.5 flex items-center gap-1">
+                <VoiceInputButton
+                  defaultVoiceLang={lang === 'ta' ? 'ta-IN' : 'en-IN'}
+                  onResult={(spoken) => setSearchQuery(spoken)}
+                  replaceOnResult
+                  size="sm"
+                />
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    const input = e.currentTarget.closest('.relative')?.querySelector('input');
+                    openKeyboard(input);
+                  }}
+                  title={t('tamilKeyboard')}
+                  className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-teal-700"
+                >
+                  <Keyboard className="h-4 w-4" />
+                </button>
+              </div>
             </div>
             <button
               type="submit"
-              className="rounded-xl bg-amber-400 px-5 py-2.5 text-sm font-bold text-slate-900 hover:bg-amber-300"
+              className="rounded-xl bg-amber-300 px-5 py-2.5 text-sm font-semibold text-slate-800 shadow-xs hover:bg-amber-200"
             >
               {lang === 'ta' ? 'தேடு' : 'Search'}
             </button>
@@ -171,136 +177,38 @@ export function DashboardPage() {
           {t('loading')}
         </div>
       ) : data ? (
-        <>
-          {/* KPI Cards */}
-          <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3">
-            <StatCard
-              icon={Package}
-              label={t('totalProducts')}
-              value={data.stats.totalProducts}
-              tone="blue"
-            />
-            <StatCard
-              icon={FolderTree}
-              label={t('totalCategories')}
-              value={data.stats.totalCategories}
-              tone="indigo"
-            />
-            <StatCard
-              icon={Layers}
-              label={t('totalSubcategories')}
-              value={data.stats.totalSubcategories}
-              tone="slate"
-            />
-            <StatCard
-              icon={TrendingUp}
-              label={t('totalVariations')}
-              value={data.stats.totalVariations}
-              tone="cyan"
-            />
-            <StatCard
-              icon={Tag}
-              label={t('totalBrands')}
-              value={data.stats.totalBrands}
-              tone="emerald"
-            />
-            <StatCard
-              icon={AlertTriangle}
-              label={t('lowStock')}
-              value={data.stats.lowStockCount}
-              tone="amber"
-            />
-            <StatCard
-              icon={AlertTriangle}
-              label={t('outOfStock')}
-              value={data.stats.outOfStockCount}
-              tone="rose"
-            />
-          </div>
-
-          {/* Quick Lists */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-              <h2 className="mb-3 text-sm font-bold text-slate-900">
-                {lang === 'ta' ? 'சமீபத்தில் சேர்க்கப்பட்ட பொருட்கள்' : 'Recently Added Products'}
-              </h2>
-              {data.recentlyAddedProducts.length === 0 ? (
-                <p className="text-xs text-slate-500">{t('noResults')}</p>
-              ) : (
-                <ul className="divide-y divide-slate-100">
-                  {data.recentlyAddedProducts.map((p) => (
-                    <li key={p._id} className="py-2">
-                      <Link to={`/products/${p._id}`} className="block hover:text-blue-700">
-                        <p className="text-sm font-semibold">{localizedName(p.nameTa, p.nameEn)}</p>
-                        <p className="text-xs text-slate-500">SKU: {p.sku}</p>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-              <h2 className="mb-3 text-sm font-bold text-slate-900">
-                {lang === 'ta' ? 'சமீபத்தில் புதுப்பிக்கப்பட்டவை' : 'Recently Updated Products'}
-              </h2>
-              {data.recentlyUpdatedProducts.length === 0 ? (
-                <p className="text-xs text-slate-500">{t('noResults')}</p>
-              ) : (
-                <ul className="divide-y divide-slate-100">
-                  {data.recentlyUpdatedProducts.map((p) => (
-                    <li key={p._id} className="py-2">
-                      <Link to={`/products/${p._id}`} className="block hover:text-blue-700">
-                        <p className="text-sm font-semibold">{localizedName(p.nameTa, p.nameEn)}</p>
-                        <p className="text-xs text-slate-500">SKU: {p.sku}</p>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-              <h2 className="mb-3 text-sm font-bold text-slate-900">
-                {lang === 'ta' ? 'சமீபத்திய விலை மாற்றங்கள்' : 'Recent Price Changes'}
-              </h2>
-              {data.recentPriceChanges.length === 0 ? (
-                <p className="text-xs text-slate-500">{t('noResults')}</p>
-              ) : (
-                <ul className="divide-y divide-slate-100">
-                  {data.recentPriceChanges.map((ph) => (
-                    <li key={ph._id} className="py-2 text-xs">
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold text-slate-900">
-                          {ph.productId
-                            ? localizedName(ph.productId.nameTa, ph.productId.nameEn)
-                            : ph.sku}
-                        </span>
-                        <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px]">
-                          {ph.sku}
-                        </span>
-                      </div>
-                      <div className="mt-1 flex flex-wrap gap-2 text-slate-600">
-                        {ph.newElectricianPrice !== undefined && ph.newElectricianPrice !== null && (
-                          <span>
-                            {t('electricianPrice')}: {currency}
-                            {ph.newElectricianPrice}
-                          </span>
-                        )}
-                        {ph.newCustomerPrice !== undefined && ph.newCustomerPrice !== null && (
-                          <span>
-                            {t('customerPrice')}: {currency}
-                            {ph.newCustomerPrice}
-                          </span>
-                        )}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </div>
-        </>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+          <StatCard
+            icon={Package}
+            label={t('totalProducts')}
+            value={data.stats.totalProducts}
+            tone="teal"
+          />
+          <StatCard
+            icon={FolderTree}
+            label={t('totalCategories')}
+            value={data.stats.totalCategories}
+            tone="indigo"
+          />
+          <StatCard
+            icon={Layers}
+            label={t('totalSubcategories')}
+            value={data.stats.totalSubcategories}
+            tone="slate"
+          />
+          <StatCard
+            icon={TrendingUp}
+            label={t('totalVariations')}
+            value={data.stats.totalVariations}
+            tone="cyan"
+          />
+          <StatCard
+            icon={Tag}
+            label={t('totalBrands')}
+            value={data.stats.totalBrands}
+            tone="emerald"
+          />
+        </div>
       ) : null}
     </div>
   );
@@ -315,16 +223,14 @@ function StatCard({
   icon: React.ComponentType<{ className?: string }>;
   label: string;
   value: number;
-  tone: 'blue' | 'indigo' | 'slate' | 'cyan' | 'emerald' | 'amber' | 'rose';
+  tone: 'teal' | 'indigo' | 'slate' | 'cyan' | 'emerald';
 }) {
   const colors: Record<typeof tone, string> = {
-    blue: 'bg-blue-50 text-blue-700 border-blue-200',
-    indigo: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-    slate: 'bg-slate-50 text-slate-700 border-slate-200',
-    cyan: 'bg-cyan-50 text-cyan-700 border-cyan-200',
-    emerald: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    amber: 'bg-amber-50 text-amber-700 border-amber-200',
-    rose: 'bg-rose-50 text-rose-700 border-rose-200',
+    teal: 'bg-teal-50/90 text-teal-800 border-teal-200',
+    indigo: 'bg-indigo-50/90 text-indigo-800 border-indigo-200',
+    slate: 'bg-white text-slate-700 border-slate-200',
+    cyan: 'bg-cyan-50/90 text-cyan-800 border-cyan-200',
+    emerald: 'bg-emerald-50/90 text-emerald-800 border-emerald-200',
   };
 
   return (
@@ -332,7 +238,7 @@ function StatCard({
       <div className={`mb-2 inline-flex rounded-lg border p-2 ${colors[tone]}`}>
         <Icon className="h-4 w-4" />
       </div>
-      <p className="text-xl font-bold text-slate-900">{value}</p>
+      <p className="text-xl font-semibold text-slate-700">{value}</p>
       <p className="text-xs font-medium text-slate-600">{label}</p>
     </div>
   );

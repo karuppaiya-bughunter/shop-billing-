@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Delete, Keyboard, RotateCcw, Space, X } from 'lucide-react';
+import { Delete, Keyboard, Languages, RotateCcw, Space, Sparkles, X } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useTamilKeyboard } from '../../context/TamilKeyboardContext';
+import { VoiceInputButton } from './VoiceInputButton';
 
 const VOWELS = ['அ', 'ஆ', 'இ', 'ஈ', 'உ', 'ஊ', 'எ', 'ஏ', 'ஐ', 'ஒ', 'ஓ', 'ஔ', 'ஃ'];
 
@@ -48,17 +49,74 @@ const STANDARD_NUMBERS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
 const SYMBOLS = ['-', '/', '.', ',', '(', ')', '×', '₹', '%', '"', ':'];
 
 export function TamilVirtualKeyboard() {
-  const { isOpen, closeKeyboard, insertText, backspace, clearInput, activeFieldLabel } =
-    useTamilKeyboard();
-  const { t } = useLanguage();
+  const {
+    isOpen,
+    closeKeyboard,
+    insertText,
+    backspace,
+    clearInput,
+    activeFieldLabel,
+    translitMode,
+    setTranslitMode,
+    isActiveFieldTranslit,
+    liveTranslit,
+    applyTranslitCandidate,
+    convertActiveFieldToTamil,
+    getActiveTarget,
+  } = useTamilKeyboard();
+  const { lang, t } = useLanguage();
   const [selectedBase, setSelectedBase] = useState<string>('க');
   const [showDigitsMode, setShowDigitsMode] = useState<'tamil' | 'latin'>('latin');
-
-  if (!isOpen) return null;
 
   const preventBlur = (e: React.MouseEvent) => {
     e.preventDefault();
   };
+
+  if (!isOpen) {
+    if (!liveTranslit || liveTranslit.candidates.length === 0) return null;
+    return (
+      <div
+        data-testid="tamil-translit-bar"
+        data-translit-control="true"
+        className="fixed bottom-3 left-1/2 z-50 -translate-x-1/2 rounded-full border border-blue-300 bg-white/95 px-3 py-1.5 shadow-xl backdrop-blur-md"
+      >
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <span className="inline-flex items-center gap-1 font-semibold text-blue-800">
+            <Languages className="h-3.5 w-3.5" />
+            <span>"{liveTranslit.word}" →</span>
+          </span>
+          {liveTranslit.candidates.map((cand, idx) => (
+            <button
+              key={cand}
+              type="button"
+              data-translit-control="true"
+              onMouseDown={preventBlur}
+              onClick={() => applyTranslitCandidate(cand)}
+              className={`rounded-full px-2.5 py-0.5 font-semibold transition-colors ${
+                idx === 0
+                  ? 'bg-blue-700 text-white hover:bg-blue-800'
+                  : 'border border-slate-300 bg-slate-50 text-slate-800 hover:bg-slate-100'
+              }`}
+            >
+              {cand}
+            </button>
+          ))}
+          <button
+            type="button"
+            data-translit-control="true"
+            onMouseDown={preventBlur}
+            onClick={() => applyTranslitCandidate(liveTranslit.word)}
+            className="rounded-full border border-slate-200 px-2 py-0.5 text-[11px] text-slate-600 hover:bg-slate-100"
+          >
+            {liveTranslit.word} (EN)
+          </button>
+          <span className="hidden sm:inline text-[11px] text-slate-400">
+            ({lang === 'ta' ? 'Space = மாற்று' : 'Press Space'})
+          </span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -79,7 +137,51 @@ export function TamilVirtualKeyboard() {
               </span>
             )}
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              data-translit-control="true"
+              onMouseDown={preventBlur}
+              onClick={() =>
+                setTranslitMode(translitMode === 'on' ? 'auto' : translitMode === 'auto' ? 'off' : 'on')
+              }
+              title="Toggle English-to-Tamil phonetic typing mode"
+              className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-xs font-semibold ${
+                translitMode === 'on'
+                  ? 'border-blue-600 bg-blue-700 text-white'
+                  : translitMode === 'auto'
+                  ? 'border-blue-300 bg-blue-50 text-blue-800'
+                  : 'border-slate-300 bg-slate-100 text-slate-600'
+              }`}
+            >
+              <Languages className="h-3.5 w-3.5" />
+              <span>
+                En→த:{' '}
+                {translitMode === 'on'
+                  ? 'ON'
+                  : translitMode === 'auto'
+                  ? isActiveFieldTranslit
+                    ? 'Auto (ON)'
+                    : 'Auto'
+                  : 'OFF'}
+              </span>
+            </button>
+            <button
+              type="button"
+              data-translit-control="true"
+              onMouseDown={preventBlur}
+              onClick={convertActiveFieldToTamil}
+              title="Convert all English/Tanglish words in active input to Tamil"
+              className="inline-flex items-center gap-1 rounded border border-indigo-200 bg-indigo-50 px-2 py-1 text-xs font-semibold text-indigo-800 hover:bg-indigo-100"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">En→தமிழ்</span>
+            </button>
+            <VoiceInputButton
+              defaultVoiceLang={lang === 'ta' ? 'ta-IN' : 'en-IN'}
+              getTargetInput={getActiveTarget}
+              size="sm"
+            />
             <button
               type="button"
               onMouseDown={preventBlur}
@@ -100,6 +202,31 @@ export function TamilVirtualKeyboard() {
             </button>
           </div>
         </div>
+
+        {/* Live English -> Tamil candidate strip while typing inside open keyboard */}
+        {liveTranslit && liveTranslit.candidates.length > 0 && (
+          <div className="mb-1.5 flex flex-wrap items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50/70 px-2.5 py-1 text-xs">
+            <span className="font-semibold text-blue-800">
+              En→த ({liveTranslit.word}):
+            </span>
+            {liveTranslit.candidates.map((cand, idx) => (
+              <button
+                key={cand}
+                type="button"
+                data-translit-control="true"
+                onMouseDown={preventBlur}
+                onClick={() => applyTranslitCandidate(cand)}
+                className={`rounded px-2 py-0.5 font-semibold ${
+                  idx === 0
+                    ? 'bg-blue-700 text-white'
+                    : 'border border-blue-200 bg-white text-slate-800 hover:bg-blue-100'
+                }`}
+              >
+                {cand}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Uyirmei quick combination strip for the last tapped consonant */}
         <div className="mb-1.5 flex items-center gap-1 overflow-x-auto pb-1">

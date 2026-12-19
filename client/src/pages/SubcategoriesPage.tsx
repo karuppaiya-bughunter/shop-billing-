@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, Edit2, Layers, Plus, Trash2 } from 'lucide-react';
 import { apiClient, getApiErrorMessage } from '../api/client';
+import { ToastBanner } from '../components/common/ToastBanner';
+import { VoiceInputButton } from '../components/common/VoiceInputButton';
 import { useLanguage } from '../context/LanguageContext';
 import { Category, Subcategory } from '../types';
 
@@ -166,11 +168,7 @@ export function SubcategoriesPage() {
           {error}
         </div>
       )}
-      {success && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">
-          {success}
-        </div>
-      )}
+      <ToastBanner message={success} onClose={() => setSuccess('')} />
 
       <form
         onSubmit={handleSubmit}
@@ -202,26 +200,48 @@ export function SubcategoriesPage() {
             </select>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-700">
-              {lang === 'ta' ? 'தமிழ் பெயர் *' : 'Tamil Name *'}
-            </label>
-            <input
-              type="text"
-              value={nameTa}
-              onChange={(e) => setNameTa(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-            />
+            <div className="mb-1 flex items-center justify-between">
+              <label className="text-xs font-medium text-slate-700">
+                {lang === 'ta' ? 'தமிழ் பெயர் *' : 'Tamil Name *'}
+              </label>
+              <span className="text-[10px] font-semibold text-blue-700">En→த</span>
+            </div>
+            <div className="relative">
+              <input
+                type="text"
+                data-tamil-input="true"
+                value={nameTa}
+                onChange={(e) => setNameTa(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 pr-20 text-sm"
+              />
+              <div className="absolute right-2 top-1.5">
+                <VoiceInputButton
+                  defaultVoiceLang="ta-IN"
+                  onResult={(spoken) => setNameTa(spoken)}
+                  size="sm"
+                />
+              </div>
+            </div>
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-700">
               {lang === 'ta' ? 'ஆங்கில பெயர்' : 'English Name'}
             </label>
-            <input
-              type="text"
-              value={nameEn}
-              onChange={(e) => setNameEn(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-            />
+            <div className="relative">
+              <input
+                type="text"
+                value={nameEn}
+                onChange={(e) => setNameEn(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 pr-20 text-sm"
+              />
+              <div className="absolute right-2 top-1.5">
+                <VoiceInputButton
+                  defaultVoiceLang="en-IN"
+                  onResult={(spoken) => setNameEn(spoken)}
+                  size="sm"
+                />
+              </div>
+            </div>
           </div>
         </div>
         <div className="flex items-center justify-between">

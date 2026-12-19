@@ -1,11 +1,17 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AppRoutes } from '../App';
 import { TamilVirtualKeyboard } from '../components/common/TamilVirtualKeyboard';
+import { VoiceInputButton } from '../components/common/VoiceInputButton';
 import { LanguageProvider, useLanguage } from '../context/LanguageContext';
 import { TamilKeyboardProvider, useTamilKeyboard } from '../context/TamilKeyboardContext';
-import { LoginPage } from '../pages/LoginPage';
+import { ProfileSettingsPage } from '../pages/ProfileSettingsPage';
+import { transliteratePhraseToTamil } from '../utils/tamilTransliterate';
+
+const mockSwitchRole = vi.fn();
+const mockUpdateProfile = vi.fn();
 
 vi.mock('../context/AuthContext', async () => {
   const actual = await vi.importActual<typeof import('../context/AuthContext')>(
@@ -14,13 +20,24 @@ vi.mock('../context/AuthContext', async () => {
   return {
     ...actual,
     useAuth: () => ({
-      user: null,
+      user: {
+        id: 'default-admin',
+        name: 'Shop Administrator',
+        email: 'admin@shop.local',
+        phone: '',
+        role: 'admin' as const,
+        permissions: [],
+        preferredLanguage: 'ta' as const,
+      },
+      activeRole: 'admin' as const,
       shopSettings: null,
       isLoading: false,
       login: vi.fn(),
       logout: vi.fn(),
+      switchRole: mockSwitchRole,
+      updateProfile: mockUpdateProfile,
       refreshSession: vi.fn(),
-      hasPermission: () => false,
+      hasPermission: () => true,
       setShopSettings: vi.fn(),
     }),
   };
@@ -57,6 +74,11 @@ function LanguageHarness() {
 }
 
 describe('Frontend Component & Tamil UI Tests', () => {
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+  });
+
   it('defaults to Tamil interface language and toggles to English cleanly', () => {
     localStorage.clear();
     render(
@@ -94,17 +116,148 @@ describe('Frontend Component & Tamil UI Tests', () => {
     expect(input.value).toBe('');
   });
 
-  it('renders internal staff Login page without customer registration or e-commerce links', () => {
+  it('navigates directly to dashboard from /login without showing a login screen', () => {
     localStorage.clear();
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={['/login']}>
         <LanguageProvider>
-          <LoginPage />
+          <TamilKeyboardProvider>
+            <AppRoutes />
+          </TamilKeyboardProvider>
         </LanguageProvider>
       </MemoryRouter>
     );
 
-    expect(screen.getByRole('button', { name: /உள்நுழைக|Sign In/i })).toBeInTheDocument();
-    expect(screen.queryByText(/register|sign up|cart|checkout/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /முகப்பு|Dashboard/i })).toBeInTheDocument();
+    expect(screen.getAllByText(/REK Shop/i).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: /உள்நுழைக|Sign In/i })).not.toBeInTheDocument();
+  });
+
+  it('transliterates typed English/Tanglish words into Tamil on Space and via phrase converter', () => {
+    expect(transliteratePhraseToTamil('copper wire')).toBe('காப்பர் வயர்');
+    expect(transliteratePhraseToTamil('vanakkam')).toBe('வணக்கம்');
+
+    function TranslitHarness() {
+      const [val, setVal] = React.useState('');
+      return (
+        <TamilKeyboardProvider>
+          <input
+            aria-label="Tamil Name Input"
+            data-tamil-input="true"
+            value={val}
+            onChange={(e) => setVal(e.target.value)}
+          />
+          <TamilVirtualKeyboard />
+        </TamilKeyboardProvider>
+      );
+    }
+
+    render(
+      <LanguageProvider>
+        <TranslitHarness />
+      </LanguageProvider>
+    );
+
+    const input = screen.getByLabelText('Tamil Name Input') as HTMLInputElement;
+    fireEvent.focus(input);
+    fireEvent.input(input, { target: { value: 'copper' } });
+    input.setSelectionRange(6, 6);
+    fireEvent.input(input);
+
+    expect(screen.getByTestId('tamil-translit-bar')).toBeInTheDocument();
+    fireEvent.keyDown(input, { key: ' ' });
+    expect(input.value).toBe('காப்பர் ');
+  });
+
+  it('supports Tamil (ta-IN) and English (en-IN) microphone switching and speech capture', () => {
+    const instances: Array<{
+      lang: string;
+      start: ReturnType<typeof vi.fn>;
+      stop: ReturnType<typeof vi.fn>;
+      abort: ReturnType<typeof vi.fn>;
+      onstart: (() => void) | null;
+      onresult: ((ev: unknown) => void) | null;
+      onend: (() => void) | null;
+    }> = [];
+
+    class MockSpeechRecognition {
+      lang = '';
+      continuous = false;
+      interimResults = false;
+      maxAlternatives = 1;
+      onstart: (() => void) | null = null;
+      onresult: ((ev: unknown) => void) | null = null;
+      onerror: ((ev: unknown) => void) | null = null;
+      onend: (() => void) | null = null;
+      start = vi.fn(() => {
+        this.onstart?.();
+      });
+      stop = vi.fn();
+      abort = vi.fn();
+      constructor() {
+        instances.push(this);
+      }
+    }
+
+    (window as unknown as { SpeechRecognition: unknown }).SpeechRecognition = MockSpeechRecognition;
+    const captured: Array<{ text: string; lang: string }> = [];
+
+    render(
+      <TamilKeyboardProvider>
+        <VoiceInputButton
+          defaultVoiceLang="ta-IN"
+          onResult={(text, langUsed) => captured.push({ text, lang: langUsed })}
+        />
+      </TamilKeyboardProvider>
+    );
+
+    // Trigger Tamil mic
+    fireEvent.click(screen.getByRole('button', { name: /Voice input \(Tamil\)/i }));
+    expect(instances[0].lang).toBe('ta-IN');
+    act(() => {
+      instances[0].onresult?.({
+        resultIndex: 0,
+        results: {
+          length: 1,
+          0: { isFinal: true, length: 1, 0: { transcript: 'காப்பர் வயர்', confidence: 0.95 } },
+        },
+      });
+      instances[0].onend?.();
+    });
+    expect(captured[0]).toEqual({ text: 'காப்பர் வயர்', lang: 'ta-IN' });
+
+    // Toggle language to English (EN) and trigger English mic
+    fireEvent.click(screen.getByRole('button', { name: 'த' }));
+    fireEvent.click(screen.getByRole('button', { name: /Voice input \(English\)/i }));
+    expect(instances[1].lang).toBe('en-IN');
+    act(() => {
+      instances[1].onresult?.({
+        resultIndex: 0,
+        results: {
+          length: 1,
+          0: { isFinal: true, length: 1, 0: { transcript: 'PVC Pipe', confidence: 0.95 } },
+        },
+      });
+      instances[1].onend?.();
+    });
+    expect(captured[1]).toEqual({ text: 'PVC Pipe', lang: 'en-IN' });
+  });
+
+  it('renders Profile Settings with Admin/Staff Role Switch below it without login', () => {
+    mockSwitchRole.mockClear();
+    render(
+      <MemoryRouter>
+        <LanguageProvider>
+          <ProfileSettingsPage />
+        </LanguageProvider>
+      </MemoryRouter>
+    );
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: /சுயவிவர அமைப்புகள்|Profile Settings/i })
+    ).toBeInTheDocument();
+    const staffBtn = screen.getByRole('button', { name: /Normal Staff/i });
+    fireEvent.click(staffBtn);
+    expect(mockSwitchRole).toHaveBeenCalledWith('staff');
   });
 });
