@@ -1,0 +1,4 @@
+{
+  "success": false,
+  "message": "Backend API server is not connected to this Netlify site yet. Deploy the Express + MongoDB backend and set VITE_API_BASE_URL in Netlify environment variables."
+}

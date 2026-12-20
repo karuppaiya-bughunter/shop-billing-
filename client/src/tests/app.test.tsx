@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../App';
+import { ErrorBoundary } from '../components/common/ErrorBoundary';
 import { TamilVirtualKeyboard } from '../components/common/TamilVirtualKeyboard';
 import { VoiceInputButton } from '../components/common/VoiceInputButton';
 import { LanguageProvider, useLanguage } from '../context/LanguageContext';
@@ -243,8 +244,7 @@ describe('Frontend Component & Tamil UI Tests', () => {
     expect(captured[1]).toEqual({ text: 'PVC Pipe', lang: 'en-IN' });
   });
 
-  it('renders Profile Settings with Admin/Staff Role Switch below it without login', () => {
-    mockSwitchRole.mockClear();
+  it('renders separated Admin and Staff profile tabs in Profile Settings without inline Role Switch', () => {
     render(
       <MemoryRouter>
         <LanguageProvider>
@@ -256,8 +256,22 @@ describe('Frontend Component & Tamil UI Tests', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: /சுயவிவர அமைப்புகள்|Profile Settings/i })
     ).toBeInTheDocument();
-    const staffBtn = screen.getByRole('button', { name: /Normal Staff/i });
-    fireEvent.click(staffBtn);
-    expect(mockSwitchRole).toHaveBeenCalledWith('staff');
+    expect(screen.getByRole('button', { name: /Admin சுயவிவரம்|Admin Profile/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Staff சுயவிவரம்|Staff Profile/i })).toBeInTheDocument();
+  });
+
+  it('renders ErrorBoundary fallback UI instead of white screen on unexpected render error', () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    function CrashComponent(): React.ReactNode {
+      throw new Error('Boom render failure');
+    }
+    render(
+      <ErrorBoundary>
+        <CrashComponent />
+      </ErrorBoundary>
+    );
+    expect(screen.getByText('Something went wrong')).toBeInTheDocument();
+    expect(screen.getByText('Boom render failure')).toBeInTheDocument();
+    spy.mockRestore();
   });
 });
